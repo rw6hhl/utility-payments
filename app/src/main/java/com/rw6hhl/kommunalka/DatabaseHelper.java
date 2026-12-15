@@ -95,10 +95,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         try {
             ContentValues a = new ContentValues();
             a.put("title", "Основной счёт");
-            a.put("full_name", "Брыков Владимир Александрович");
-            a.put("address", "п. Анджиевский, ул. Береговая, д. 4");
+            a.put("full_name", "Иванов Иван Иванович");
+            a.put("address", "п. Анджиевский, ул. Береговая, д. 1, кв. 4");
             a.put("city", "Минеральные Воды");
-            a.put("email", "rw6hhl@mail.ru");
+            a.put("email", "ivanov@example.ru");
             a.put("active", 1);
             long accountId = db.insert("accounts", null, a);
             if (accountId < 0) return;

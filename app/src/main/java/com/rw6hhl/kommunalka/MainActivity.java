@@ -38,6 +38,8 @@ import java.util.Map;
 /** Главный экран: крупная таблица показаний, итоги, квитанция и печать. */
 public class MainActivity extends Activity {
     private static final int REQ_SETTINGS = 100;
+    private static final int REQ_STORAGE_FIRST = 201;
+    private static final int REQ_STORAGE_UPDATE = 202;
 
     private DatabaseHelper db;
     private SharedPreferences prefs;
@@ -52,6 +54,7 @@ public class MainActivity extends Activity {
     private TextView updateStatusView;
     private boolean updateBusy = false;
     private File pendingInstallApk;
+    private File pendingConflictApk;
 
     private final List<Account> accounts = new ArrayList<Account>();
     private final Map<String, EditText> currentInputs = new LinkedHashMap<String, EditText>();
@@ -63,13 +66,21 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(this);
-        db.ensureDefaultAccount();
         prefs = getSharedPreferences("kommunalka", MODE_PRIVATE);
+        boolean restored = BackupHelper.restoreIfEmpty(this, db);
+        if (!restored) db.ensureDefaultAccount();
         buildUi();
         loadAccounts(true);
         if (!prefs.getBoolean("first_run_done", false)) {
             prefs.edit().putBoolean("first_run_done", true).apply();
-            startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
+            if (!restored) {
+                if (BackupHelper.needsStoragePermission(this) && Build.VERSION.SDK_INT >= 23) {
+                    requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                            android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE_FIRST);
+                } else {
+                    startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
+                }
+            }
         }
     }
 
@@ -597,7 +608,76 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void handleSignatureMismatch(final File apk) {
+        if (BackupHelper.needsStoragePermission(this) && Build.VERSION.SDK_INT >= 23) {
+            pendingConflictApk = apk;
+            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE_UPDATE);
+            return;
+        }
+        performSignatureMismatchMigration(apk);
+    }
+
+    private void performSignatureMismatchMigration(final File apk) {
+        try {
+            String backupPath = BackupHelper.exportBackup(this, db);
+            String apkPath = BackupHelper.exportApk(this, apk);
+            AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            builder.setTitle("Нужно удалить старую версию");
+            builder.setMessage("Новая версия подписана постоянным ключом, а старая — другим ключом, поэтому Android не может установить её поверх старой.\n\n"
+                    + "Данные сохранены: " + backupPath + "\n"
+                    + "APK сохранён: " + apkPath + "\n\n"
+                    + "1. Нажмите «Удалить старую версию».\n"
+                    + "2. Откройте «Загрузки» → Kommunalka → " + apk.getName() + " и установите приложение.\n"
+                    + "3. При первом запуске данные восстановятся автоматически.");
+            builder.setPositiveButton("Удалить старую версию", new android.content.DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(android.content.DialogInterface dialog, int which) {
+                    try {
+                        Intent uninstall = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + getPackageName()));
+                        startActivity(uninstall);
+                    } catch (Exception e) {
+                        showBigDialog("Удаление", "Откройте настройки Android → Приложения → Коммуналка → Удалить, затем установите APK из папки «Загрузки/Kommunalka».");
+                    }
+                }
+            });
+            builder.setNegativeButton("Позже", null);
+            AlertDialog dialog = builder.create();
+            dialog.show();
+            makeDialogBig(dialog);
+        } catch (Exception e) {
+            showBigDialog("Обновление", "Не удалось сохранить данные перед удалением старой версии: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_STORAGE_UPDATE) {
+            File apk = pendingConflictApk;
+            pendingConflictApk = null;
+            if (apk != null) {
+                if (BackupHelper.needsStoragePermission(this)) {
+                    showBigDialog("Разрешение", "Без разрешения на доступ к файлам нельзя сохранить данные перед удалением старой версии. Разрешите доступ в настройках Android и повторите проверку обновления.");
+                } else {
+                    performSignatureMismatchMigration(apk);
+                }
+            }
+        } else if (requestCode == REQ_STORAGE_FIRST) {
+            boolean restored = BackupHelper.restoreIfEmpty(this, db);
+            if (restored) {
+                loadAccounts(true);
+            } else {
+                startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
+            }
+        }
+    }
+
     private void installApk(final File apk) {
+        if (!GitHubUpdater.isSameSignature(this, apk)) {
+            handleSignatureMismatch(apk);
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 26) {
             try {
                 if (!getPackageManager().canRequestPackageInstalls()) {

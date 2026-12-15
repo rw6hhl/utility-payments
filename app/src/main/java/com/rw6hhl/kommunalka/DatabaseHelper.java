@@ -6,7 +6,11 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /** Локальная база данных Android-версии «Коммуналки». */
@@ -340,6 +344,85 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         Service s = getService(accountId, serviceKey);
         if (s != null && s.lastReading > 0) return s.lastReading;
         return Double.NaN;
+    }
+
+    /** Экспорт всей базы в JSON для резервной копии. */
+    public String exportDataJson() throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("app", "kommunalka");
+        root.put("schema", DB_VERSION);
+        root.put("accounts", tableToJson("accounts"));
+        root.put("services", tableToJson("services"));
+        root.put("readings", tableToJson("readings"));
+        return root.toString();
+    }
+
+    private JSONArray tableToJson(String table) throws Exception {
+        JSONArray array = new JSONArray();
+        Cursor c = getReadableDatabase().rawQuery("SELECT * FROM " + table + " ORDER BY id ASC", null);
+        try {
+            while (c.moveToNext()) {
+                JSONObject object = new JSONObject();
+                for (int i = 0; i < c.getColumnCount(); i++) {
+                    String name = c.getColumnName(i);
+                    int type = c.getType(i);
+                    if (type == Cursor.FIELD_TYPE_INTEGER) {
+                        object.put(name, c.getLong(i));
+                    } else if (type == Cursor.FIELD_TYPE_FLOAT) {
+                        object.put(name, c.getDouble(i));
+                    } else if (type == Cursor.FIELD_TYPE_NULL) {
+                        object.put(name, JSONObject.NULL);
+                    } else {
+                        object.put(name, c.getString(i));
+                    }
+                }
+                array.put(object);
+            }
+        } finally {
+            c.close();
+        }
+        return array;
+    }
+
+    /** Импорт всей базы из JSON резервной копии. Текущие данные заменяются. */
+    public void importDataJson(String json) throws Exception {
+        JSONObject root = new JSONObject(json);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.execSQL("DELETE FROM readings");
+            db.execSQL("DELETE FROM services");
+            db.execSQL("DELETE FROM accounts");
+            insertJsonArray(db, "accounts", root.optJSONArray("accounts"));
+            insertJsonArray(db, "services", root.optJSONArray("services"));
+            insertJsonArray(db, "readings", root.optJSONArray("readings"));
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private void insertJsonArray(SQLiteDatabase db, String table, JSONArray array) throws Exception {
+        if (array == null) return;
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.getJSONObject(i);
+            ContentValues values = new ContentValues();
+            Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                Object value = object.get(key);
+                if (value == null || value == JSONObject.NULL) {
+                    values.putNull(key);
+                } else if (value instanceof Integer || value instanceof Long) {
+                    values.put(key, ((Number) value).longValue());
+                } else if (value instanceof Double || value instanceof Float) {
+                    values.put(key, ((Number) value).doubleValue());
+                } else {
+                    values.put(key, value.toString());
+                }
+            }
+            db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+        }
     }
 
     private static String safe(String value) {

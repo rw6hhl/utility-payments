@@ -2,6 +2,8 @@ package com.rw6hhl.kommunalka;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -144,7 +146,7 @@ public final class GitHubUpdater {
         }
         if (bestVersion.length() == 0) {
             result.ok = false;
-            result.message = "В папке apk/ репозитория пока нет файлов вида V0.7.apk";
+            result.message = "В папке apk/ репозитория пока нет файлов вида V0.8.apk";
             return result;
         }
         result.ok = true;
@@ -153,6 +155,32 @@ public final class GitHubUpdater {
         result.url = bestUrl;
         result.message = "Последняя версия на GitHub: " + bestVersion;
         return result;
+    }
+
+    /** Проверяет, подписан ли APK тем же ключом, что и установленное приложение. */
+    public static boolean isSameSignature(Context context, File apk) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            PackageInfo installed = pm.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNATURES);
+            PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            if (installed == null || archive == null) return false;
+            Signature[] a = installed.signatures;
+            Signature[] b = archive.signatures;
+            if (a == null || b == null || a.length == 0 || b.length == 0 || a.length != b.length) return false;
+            for (Signature sa : a) {
+                boolean found = false;
+                for (Signature sb : b) {
+                    if (sa.equals(sb)) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static File download(Context context, String url, String fileName) throws IOException {

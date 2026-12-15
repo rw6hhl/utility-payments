@@ -1,6 +1,7 @@
 # build.yml — сборка APK «Коммуналка» через GitHub Actions.
-# Версия: V0.7.
+# Версия: V0.8.
 # Среда: ubuntu-24.04, JDK 17 (Temurin), Android SDK.
+# APK подписывается постоянным ключом из secret KEYSTORE_BASE64.
 
 name: Build APK
 
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Сборка debug-APK
+    name: Сборка APK
     runs-on: ubuntu-24.04
 
     steps:
@@ -38,10 +39,25 @@ jobs:
       - name: Права на gradlew
         run: chmod +x gradlew
 
+      - name: Подготовка постоянного ключа подписи
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Секрет KEYSTORE_BASE64 не задан" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kommunalka-release.jks"
+          echo "KOMMUNALKA_KEYSTORE=$RUNNER_TEMP/kommunalka-release.jks" >> "$GITHUB_ENV"
+
       - name: Сборка APK
+        env:
+          KOMMUNALKA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KOMMUNALKA_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KOMMUNALKA_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           for i in 1 2 3; do
-            ./gradlew assembleDebug --no-daemon && break
+            ./gradlew assembleRelease --no-daemon && break
             if [ "$i" -eq 3 ]; then exit 1; fi
             echo "Повтор сборки через 20 секунд (Maven Central мог вернуть 429)..."
             sleep 20
@@ -50,8 +66,8 @@ jobs:
       - name: Загрузка APK как артефакта
         uses: actions/upload-artifact@v4
         with:
-          name: Kommunalka-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: Kommunalka-release
+          path: app/build/outputs/apk/release/*.apk
 
       - name: Публикация APK в папку apk/
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
@@ -59,7 +75,7 @@ jobs:
           mkdir -p apk
           VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle | head -1)
           if [ -z "$VERSION" ]; then VERSION="V0.0"; fi
-          cp app/build/outputs/apk/debug/app-debug.apk "apk/${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "apk/${VERSION}.apk"
           echo "${VERSION}.apk" > apk/latest.txt
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

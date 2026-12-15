@@ -1,9 +1,25 @@
 // app/build.gradle — конфигурация Android-приложения «Коммуналка».
-// Версия: V0.5. Минимальная версия Android 4.4 (API 19).
+// Версия: V0.8. Минимальная версия Android 4.4 (API 19).
 
 plugins {
     id 'com.android.application'
 }
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def ksStore = System.getenv("KOMMUNALKA_KEYSTORE") ?: keystoreProperties.getProperty("storeFile")
+def ksStorePassword = System.getenv("KOMMUNALKA_KEYSTORE_PASSWORD") ?: keystoreProperties.getProperty("storePassword")
+def ksKeyAlias = System.getenv("KOMMUNALKA_KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+def ksKeyPassword = System.getenv("KOMMUNALKA_KEY_PASSWORD") ?: keystoreProperties.getProperty("keyPassword")
+def ksFile = null
+if (ksStore != null && ksStore.trim().length() > 0) {
+    def candidate = new File(ksStore)
+    ksFile = candidate.isAbsolute() ? candidate : rootProject.file(ksStore)
+}
+def hasReleaseKey = ksFile != null && ksFile.exists() && ksStorePassword && ksKeyAlias && ksKeyPassword
 
 android {
     namespace 'com.rw6hhl.kommunalka'
@@ -13,14 +29,29 @@ android {
         applicationId "com.rw6hhl.kommunalka"
         minSdk 19
         targetSdk 34
-        versionCode 7
-        versionName "V0.7"
+        versionCode 8
+        versionName "V0.8"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile ksFile
+                storePassword ksStorePassword
+                keyAlias ksKeyAlias
+                keyPassword ksKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKey) signingConfig signingConfigs.release
+        }
+        debug {
+            if (hasReleaseKey) signingConfig signingConfigs.release
         }
     }
 

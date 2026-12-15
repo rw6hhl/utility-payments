@@ -26,6 +26,7 @@ import java.util.Map;
 /** Раздел «Настройки»: до 10 лицевых счетов, услуги, тарифы, пароли и телефоны служб. */
 public class SettingsActivity extends Activity {
     private static final int MAX_ACCOUNTS = 10;
+    private static final int REQ_STORAGE_BACKUP = 301;
 
     private DatabaseHelper db;
     private final List<Account> accounts = new ArrayList<Account>();
@@ -38,6 +39,7 @@ public class SettingsActivity extends Activity {
     private CheckBox activeCheck, showPasswordsCheck;
     private long currentAccountId = -1;
     private boolean ignoreSpinner = false;
+    private int pendingStorageAction = 0;
 
     private static class ServiceForm {
         String key;
@@ -176,12 +178,31 @@ public class SettingsActivity extends Activity {
         root.addView(servicesContainer);
         root.addView(Ui.spacer(this, 12));
 
+        Button exportBtn = Ui.button(this, "Сохранить копию данных", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
+        exportBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestBackupAction(1);
+            }
+        });
+        root.addView(exportBtn, withBottom(Ui.lpMatchWrap(), 10));
+
+        Button importBtn = Ui.button(this, "Восстановить из копии", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
+        importBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestBackupAction(2);
+            }
+        });
+        root.addView(importBtn, withBottom(Ui.lpMatchWrap(), 12));
+
         Button saveBtn = Ui.button(this, "Сохранить установки", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (saveCurrentAccount(true)) {
                     getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
+                    BackupHelper.exportBackupQuietly(SettingsActivity.this, db);
                     setResult(RESULT_OK);
                     Toast.makeText(SettingsActivity.this, "Установки сохранены", Toast.LENGTH_LONG).show();
                 }
@@ -195,6 +216,7 @@ public class SettingsActivity extends Activity {
             public void onClick(View v) {
                 if (saveCurrentAccount(true)) {
                     getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
+                    BackupHelper.exportBackupQuietly(SettingsActivity.this, db);
                     setResult(RESULT_OK);
                     Toast.makeText(SettingsActivity.this, "Установки применены", Toast.LENGTH_LONG).show();
                     finish();
@@ -425,6 +447,77 @@ public class SettingsActivity extends Activity {
             if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextSize(20);
             if (dialog.getButton(AlertDialog.BUTTON_NEGATIVE) != null) dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextSize(20);
         } catch (Exception ignored) {
+        }
+    }
+
+    private void requestBackupAction(int action) {
+        pendingStorageAction = action;
+        if (BackupHelper.needsStoragePermission(this) && android.os.Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE_BACKUP);
+            return;
+        }
+        performBackupAction(action);
+    }
+
+    private void performBackupAction(int action) {
+        if (action == 1) {
+            if (!saveCurrentAccount(true)) return;
+            try {
+                String path = BackupHelper.exportBackup(this, db);
+                showBigDialog("Копия сохранена", "Данные сохранены в файл:\n" + path);
+            } catch (Exception e) {
+                showBigDialog("Копия данных", "Не удалось сохранить копию: " + e.getMessage());
+            }
+        } else if (action == 2) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            builder.setTitle("Восстановить из копии?");
+            builder.setMessage("Текущие счета, услуги и показания будут заменены данными из файла «Загрузки/Kommunalka/" + BackupHelper.BACKUP_FILE + "».");
+            builder.setPositiveButton("Восстановить", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    doImportBackup();
+                }
+            });
+            builder.setNegativeButton("Отмена", null);
+            AlertDialog dialog = builder.create();
+            dialog.show();
+            try {
+                TextView message = (TextView) dialog.findViewById(android.R.id.message);
+                if (message != null) message.setTextSize(20);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void doImportBackup() {
+        try {
+            String json = BackupHelper.readBackup(this);
+            if (json == null || json.trim().length() == 0) {
+                showBigDialog("Восстановление", "Резервная копия не найдена в папке «Загрузки/Kommunalka».");
+                return;
+            }
+            db.importDataJson(json);
+            currentAccountId = -1;
+            loadAccounts(-1);
+            getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
+            Toast.makeText(this, "Данные восстановлены из копии", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            showBigDialog("Восстановление", "Не удалось восстановить данные: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_STORAGE_BACKUP) {
+            int action = pendingStorageAction;
+            pendingStorageAction = 0;
+            if (BackupHelper.needsStoragePermission(this)) {
+                showBigDialog("Разрешение", "Без разрешения на доступ к файлам резервная копия недоступна. Разрешите доступ в настройках Android.");
+            } else if (action != 0) {
+                performBackupAction(action);
+            }
         }
     }
 

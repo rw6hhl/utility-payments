@@ -1,5 +1,5 @@
 # build.yml — сборка APK «Коммуналка» через GitHub Actions.
-# Версия: V0.6.
+# Версия: V0.7.
 # Среда: ubuntu-24.04, JDK 17 (Temurin), Android SDK.
 
 name: Build APK

@@ -63,10 +63,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(this);
-        db.seedIfEmpty();
+        db.ensureDefaultAccount();
         prefs = getSharedPreferences("kommunalka", MODE_PRIVATE);
         buildUi();
         loadAccounts(true);
+        if (!prefs.getBoolean("first_run_done", false)) {
+            prefs.edit().putBoolean("first_run_done", true).apply();
+            startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
+        }
     }
 
     private void buildUi() {
@@ -80,6 +84,7 @@ public class MainActivity extends Activity {
         scroll.addView(root);
 
         root.addView(Ui.text(this, "Коммуналка", 31, true, Color.parseColor("#17365D")));
+        root.addView(Ui.text(this, "Версия " + GitHubUpdater.currentVersion(this) + " · Автор: Брыков Владимир RW6HHL", 18, true, Color.parseColor("#17365D")));
         root.addView(Ui.text(this, "Показания счётчиков, расчёт и квитанция", 18, false, Color.parseColor("#4D5D6C")));
         root.addView(Ui.spacer(this, 10));
 
@@ -157,7 +162,7 @@ public class MainActivity extends Activity {
         });
         root.addView(receiptButton, withBottom(Ui.lpMatchWrap(), 10));
 
-        settingsButton = Ui.button(this, "Счета и пароли", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
+        settingsButton = Ui.button(this, "Настройки", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
         settingsButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -185,7 +190,7 @@ public class MainActivity extends Activity {
         });
         updateCard.addView(checkUpdateButton);
         updateCard.addView(Ui.spacer(this, 4));
-        updateCard.addView(Ui.text(this, "Обновления скачиваются из папки apk репозитория GitHub: файлы вида V0.6.apk.", 17, false, Color.parseColor("#4D5D6C")));
+        updateCard.addView(Ui.text(this, "Обновления скачиваются из папки apk репозитория GitHub: файлы вида " + GitHubUpdater.currentVersion(this) + ".apk.", 17, false, Color.parseColor("#4D5D6C")));
         root.addView(updateCard, Ui.lpMatchWrap());
 
         setContentView(scroll);
@@ -201,11 +206,13 @@ public class MainActivity extends Activity {
         accounts.clear();
         accounts.addAll(db.getAccounts());
         if (accounts.isEmpty()) {
-            db.seedIfEmpty();
+            db.ensureDefaultAccount();
             accounts.addAll(db.getAccounts());
         }
         List<String> labels = new ArrayList<String>();
-        for (Account a : accounts) labels.add(a.title + " — " + a.fullName);
+        for (Account a : accounts) {
+            labels.add(a.fullName.length() > 0 ? a.title + " — " + a.fullName : a.title);
+        }
         ignoreSpinner = true;
         accountSpinner.setAdapter(Ui.spinnerAdapter(this, labels));
         int pos = 0;
@@ -240,10 +247,18 @@ public class MainActivity extends Activity {
             card.setBackground(Ui.roundedStroke(this, Color.WHITE, 12, 1, Color.parseColor("#9DB3C8")));
             card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
 
-            card.addView(Ui.text(this, row.service.company, 23, true, Color.parseColor("#17365D")));
-            String accLine = "Лицевой счёт: " + row.service.accountNumber
+            String companyName = row.service.company.length() > 0 ? row.service.company : row.label;
+            card.addView(Ui.text(this, companyName, 23, true, Color.parseColor("#17365D")));
+            String accNumber = row.service.accountNumber.length() > 0 ? row.service.accountNumber : "не указан";
+            String accLine = "Лицевой счёт: " + accNumber
                     + "   •   Тариф: " + CalcEngine.formatMoney(row.service.tariff) + " ₽/" + row.service.unit;
             card.addView(Ui.text(this, accLine, 19, false, Color.parseColor("#4D5D6C")));
+            if (row.service.dispatcherPhone.length() > 0) {
+                card.addView(Ui.text(this, "Диспетчер службы: " + row.service.dispatcherPhone, 19, true, Color.parseColor("#17365D")));
+            }
+            if (row.service.aggregatorPhone.length() > 0) {
+                card.addView(Ui.text(this, "Агрегатор: " + row.service.aggregatorPhone, 19, true, Color.parseColor("#17365D")));
+            }
             card.addView(Ui.spacer(this, 6));
 
             if (!row.isCharge) {
@@ -280,7 +295,7 @@ public class MainActivity extends Activity {
                 }
                 if (row.service.tariff <= 0) {
                     card.addView(Ui.spacer(this, 4));
-                    card.addView(Ui.text(this, "Укажите тариф в разделе «Счета и пароли»", 18, false, Color.parseColor("#A15C00")));
+                    card.addView(Ui.text(this, "Укажите тариф в разделе «Настройки»", 18, false, Color.parseColor("#A15C00")));
                 }
             } else {
                 String qty = CalcEngine.formatNumber(row.chargeQuantity) + " " + row.service.unit;

@@ -12,7 +12,7 @@ import java.util.List;
 /** Локальная база данных Android-версии «Коммуналки». */
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "kommunalka.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -42,6 +42,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "last_reading REAL DEFAULT 0," +
                 "last_date TEXT," +
                 "password_enc TEXT," +
+                "aggregator_phone TEXT DEFAULT ''," +
+                "dispatcher_phone TEXT DEFAULT ''," +
                 "UNIQUE(account_id, service_key))");
         db.execSQL("CREATE TABLE readings (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
@@ -57,14 +59,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Первая версия схемы; при развитии приложения здесь будет миграция.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE services ADD COLUMN aggregator_phone TEXT DEFAULT ''");
+            db.execSQL("ALTER TABLE services ADD COLUMN dispatcher_phone TEXT DEFAULT ''");
+            // V0.7: удаляем все ранее введённые личные данные, счета и показания.
+            db.execSQL("DELETE FROM readings");
+            db.execSQL("DELETE FROM services");
+            db.execSQL("DELETE FROM accounts");
+        }
     }
 
     public static String defaultCompany(String key) {
-        if ("electricity".equals(key)) return "Ставрополькоммунэлектро";
-        if ("water".equals(key)) return "Ставрополькрайводоканал";
-        if ("gas".equals(key)) return "Газпром межрегионгаз Ставрополь";
-        if ("tko".equals(key)) return "ООО «ЖКХ» (ТКО)";
         return "";
     }
 
@@ -80,77 +85,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return "tko".equals(key) ? "charge" : "meter";
     }
 
-    public static String defaultAccountNumber(String key) {
-        if ("electricity".equals(key)) return "24968/06";
-        if ("water".equals(key)) return "160101000024968";
-        if ("gas".equals(key)) return "3006024968";
-        if ("tko".equals(key)) return "1519/19";
-        return "";
-    }
-
-    public void seedIfEmpty() {
-        if (countAccounts() > 0) return;
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
-            ContentValues a = new ContentValues();
-            a.put("title", "Основной счёт");
-            a.put("full_name", "Иванов Иван Иванович");
-            a.put("address", "п. Анджиевский, ул. Береговая, д. 1, кв. 4");
-            a.put("city", "Минеральные Воды");
-            a.put("email", "ivanov@example.ru");
-            a.put("active", 1);
-            long accountId = db.insert("accounts", null, a);
-            if (accountId < 0) return;
-
-            insertSeedService(db, accountId, "electricity", "24968/06", 0.0, 0.0, 0.0, "", "meter", 1);
-            insertSeedService(db, accountId, "water", "160101000024968", 0.0, 0.0, 0.0, "", "meter", 1);
-            insertSeedService(db, accountId, "gas", "3006024968", 0.0, 0.0, 13969.0, "2026-11-29", "meter", 1);
-            insertSeedService(db, accountId, "tko", "1519/19", 224.94, 5.0, 0.0, "", "charge", 1);
-
-            insertSeedReading(db, accountId, "electricity", "2026-07", "2026-07-02", 34582, "meter");
-            insertSeedReading(db, accountId, "electricity", "2026-08", "2026-08-14", 35082, "meter");
-            insertSeedReading(db, accountId, "electricity", "2026-09", "2026-09-10", 35382, "meter");
-            insertSeedReading(db, accountId, "electricity", "2026-10", "2026-10-06", 35682, "meter");
-            insertSeedReading(db, accountId, "electricity", "2026-11", "2026-11-03", 35982, "meter");
-            insertSeedReading(db, accountId, "electricity", "2026-12", "2026-12-05", 36282, "meter");
-            insertSeedReading(db, accountId, "water", "2026-12", "2026-12-05", 310, "meter");
-            insertSeedReading(db, accountId, "gas", "2026-11", "2026-11-29", 13969, "meter");
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-    }
-
-    private void insertSeedService(SQLiteDatabase db, long accountId, String key, String accountNumber,
-                                   double tariff, double quantity, double lastReading, String lastDate,
-                                   String type, int enabled) {
-        ContentValues v = new ContentValues();
-        v.put("account_id", accountId);
-        v.put("service_key", key);
-        v.put("company", defaultCompany(key));
-        v.put("account_number", accountNumber);
-        v.put("unit", defaultUnit(key));
-        v.put("service_type", type);
-        v.put("tariff", tariff);
-        v.put("quantity", quantity);
-        v.put("enabled", enabled);
-        v.put("last_reading", lastReading);
-        v.put("last_date", lastDate);
-        v.put("password_enc", "");
-        db.insert("services", null, v);
-    }
-
-    private void insertSeedReading(SQLiteDatabase db, long accountId, String key, String period,
-                                   String date, double value, String kind) {
-        ContentValues v = new ContentValues();
-        v.put("account_id", accountId);
-        v.put("service_key", key);
-        v.put("period", period);
-        v.put("reading_date", date);
-        v.put("value", value);
-        v.put("kind", kind);
-        db.insertWithOnConflict("readings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    /** Создаёт пустой лицевой счёт без личных данных, если счетов ещё нет. */
+    public long ensureDefaultAccount() {
+        List<Account> existing = getAccounts();
+        if (!existing.isEmpty()) return existing.get(0).id;
+        Account a = new Account();
+        a.title = "Основной счёт";
+        a.fullName = "";
+        a.address = "";
+        a.city = "";
+        a.email = "";
+        a.active = true;
+        return insertAccount(a);
     }
 
     public int countAccounts() {
@@ -243,7 +189,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 s.accountNumber = "";
                 s.unit = defaultUnit(key);
                 s.serviceType = defaultType(key);
-                s.enabled = false;
+                s.enabled = true;
                 insertService(s);
             }
         }
@@ -285,6 +231,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         s.lastReading = c.getDouble(c.getColumnIndexOrThrow("last_reading"));
         s.lastDate = safe(c.getString(c.getColumnIndexOrThrow("last_date")));
         s.passwordEnc = safe(c.getString(c.getColumnIndexOrThrow("password_enc")));
+        s.aggregatorPhone = safe(c.getString(c.getColumnIndexOrThrow("aggregator_phone")));
+        s.dispatcherPhone = safe(c.getString(c.getColumnIndexOrThrow("dispatcher_phone")));
         if (s.serviceType.length() == 0) s.serviceType = defaultType(s.key);
         return s;
     }
@@ -312,6 +260,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("last_reading", s.lastReading);
         v.put("last_date", safe(s.lastDate));
         v.put("password_enc", safe(s.passwordEnc));
+        v.put("aggregator_phone", safe(s.aggregatorPhone));
+        v.put("dispatcher_phone", safe(s.dispatcherPhone));
         return v;
     }
 

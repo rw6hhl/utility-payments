@@ -110,6 +110,10 @@ public final class Ui {
         return InputType.TYPE_CLASS_TEXT;
     }
 
+    public static int phoneInput() {
+        return InputType.TYPE_CLASS_PHONE;
+    }
+
     public static int passwordInput() {
         return InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
     }

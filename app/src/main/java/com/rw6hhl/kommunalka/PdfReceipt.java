@@ -40,12 +40,18 @@ public final class PdfReceipt {
 
         float y = 86;
         paint.setTextSize(10.5f);
-        canvas.drawText("Город: " + account.city, 28, y, paint);
-        y += 15;
-        canvas.drawText("Лицевой счёт: " + account.title, 28, y, paint);
-        y += 15;
-        canvas.drawText("Плательщик: " + account.fullName, 28, y, paint);
-        y += 15;
+        if (account.city.length() > 0) {
+            canvas.drawText("Город: " + account.city, 28, y, paint);
+            y += 15;
+        }
+        if (account.title.length() > 0) {
+            canvas.drawText("Лицевой счёт: " + account.title, 28, y, paint);
+            y += 15;
+        }
+        if (account.fullName.length() > 0) {
+            canvas.drawText("Плательщик: " + account.fullName, 28, y, paint);
+            y += 15;
+        }
         if (account.address.length() > 0) {
             canvas.drawText("Адрес: " + account.address, 28, y, paint);
             y += 15;
@@ -96,7 +102,7 @@ public final class PdfReceipt {
         paint.setColor(Color.DKGRAY);
         canvas.drawText("Документ носит расчётный характер. Официальную квитанцию поставщика смотрите на сайте компании.", 28, y, paint);
         y += 14;
-        canvas.drawText("Коммуналка V0.6", 28, y, paint);
+        canvas.drawText("Коммуналка " + GitHubUpdater.currentVersion(context) + " · Автор: Брыков Владимир RW6HHL", 28, y, paint);
 
         document.finishPage(page);
         FileOutputStream out = new FileOutputStream(file);

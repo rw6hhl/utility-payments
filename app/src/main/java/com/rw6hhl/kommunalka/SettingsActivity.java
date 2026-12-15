@@ -23,7 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Раздел «Счета и пароли»: до 10 лицевых счетов, услуги, тарифы и пароли. */
+/** Раздел «Настройки»: до 10 лицевых счетов, услуги, тарифы, пароли и телефоны служб. */
 public class SettingsActivity extends Activity {
     private static final int MAX_ACCOUNTS = 10;
 
@@ -48,6 +48,8 @@ public class SettingsActivity extends Activity {
         EditText unit;
         EditText previous;
         EditText password;
+        EditText aggregatorPhone;
+        EditText dispatcherPhone;
         boolean isCharge;
     }
 
@@ -55,7 +57,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(this);
-        db.seedIfEmpty();
+        db.ensureDefaultAccount();
         buildUi();
         loadAccounts(-1);
     }
@@ -72,7 +74,7 @@ public class SettingsActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(this, "Счета и пароли", 28, true, Color.parseColor("#17365D"));
+        TextView title = Ui.text(this, "Настройки", 28, true, Color.parseColor("#17365D"));
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         top.addView(title);
         Button back = Ui.button(this, "Назад", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
@@ -174,18 +176,35 @@ public class SettingsActivity extends Activity {
         root.addView(servicesContainer);
         root.addView(Ui.spacer(this, 12));
 
-        Button saveBtn = Ui.button(this, "Сохранить настройки", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
+        Button saveBtn = Ui.button(this, "Сохранить установки", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (saveCurrentAccount(true)) {
+                    getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
                     setResult(RESULT_OK);
-                    Toast.makeText(SettingsActivity.this, "Настройки сохранены", Toast.LENGTH_LONG).show();
+                    Toast.makeText(SettingsActivity.this, "Установки сохранены", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        root.addView(saveBtn, withBottom(Ui.lpMatchWrap(), 10));
+
+        Button applyBtn = Ui.button(this, "Применить установки", Color.parseColor("#1F5A96"), Color.parseColor("#163F6A"));
+        applyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (saveCurrentAccount(true)) {
+                    getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
+                    setResult(RESULT_OK);
+                    Toast.makeText(SettingsActivity.this, "Установки применены", Toast.LENGTH_LONG).show();
                     finish();
                 }
             }
         });
-        root.addView(saveBtn);
+        root.addView(applyBtn, withBottom(Ui.lpMatchWrap(), 12));
+
+        root.addView(Ui.text(this, "Коммуналка " + GitHubUpdater.currentVersion(this)
+                + " · Автор: Брыков Владимир RW6HHL", 18, false, Color.parseColor("#4D5D6C")));
 
         setContentView(scroll);
     }
@@ -196,15 +215,22 @@ public class SettingsActivity extends Activity {
         parent.addView(field, Ui.lpMatchWrap());
     }
 
+    private LinearLayout.LayoutParams withBottom(LinearLayout.LayoutParams lp, int bottomDp) {
+        lp.setMargins(0, 0, 0, Ui.dp(this, bottomDp));
+        return lp;
+    }
+
     private void loadAccounts(long selectId) {
         accounts.clear();
         accounts.addAll(db.getAccounts());
         if (accounts.isEmpty()) {
-            db.seedIfEmpty();
+            db.ensureDefaultAccount();
             accounts.addAll(db.getAccounts());
         }
         List<String> labels = new ArrayList<String>();
-        for (Account a : accounts) labels.add(a.title + " — " + a.fullName);
+        for (Account a : accounts) {
+            labels.add(a.fullName.length() > 0 ? a.title + " — " + a.fullName : a.title);
+        }
         ignoreSpinner = true;
         accountSpinner.setAdapter(Ui.spinnerAdapter(this, labels));
         int pos = 0;
@@ -268,6 +294,12 @@ public class SettingsActivity extends Activity {
         addField(card, "Название компании", form.company);
         form.accountNumber = Ui.edit(this, s.accountNumber, 21, Ui.textInput());
         addField(card, "Номер лицевого счёта", form.accountNumber);
+        form.aggregatorPhone = Ui.edit(this, s.aggregatorPhone, 21, Ui.phoneInput());
+        form.aggregatorPhone.setHint("например, 112 или телефон агрегатора");
+        addField(card, "Номер агрегатора", form.aggregatorPhone);
+        form.dispatcherPhone = Ui.edit(this, s.dispatcherPhone, 21, Ui.phoneInput());
+        form.dispatcherPhone.setHint("телефон диспетчерской службы");
+        addField(card, "Номер диспетчера службы", form.dispatcherPhone);
         form.unit = Ui.edit(this, s.unit, 21, Ui.textInput());
         addField(card, "Единица измерения (кВт·ч, м³, чел.)", form.unit);
         form.tariff = Ui.edit(this, CalcEngine.formatMoney(s.tariff), 21, Ui.decimalInput());
@@ -306,10 +338,6 @@ public class SettingsActivity extends Activity {
                 showBigDialog("Проверьте настройки", "Укажите название счёта (например, «Основной счёт»).");
                 return false;
             }
-            if (fullName.length() == 0) {
-                showBigDialog("Проверьте настройки", "Укажите ФИО плательщика.");
-                return false;
-            }
         }
         a.title = title.length() == 0 ? "Без названия" : title;
         a.fullName = fullName;
@@ -329,6 +357,8 @@ public class SettingsActivity extends Activity {
                 s.enabled = form.enabled.isChecked();
                 s.company = form.company.getText().toString().trim();
                 s.accountNumber = form.accountNumber.getText().toString().trim();
+                s.aggregatorPhone = form.aggregatorPhone.getText().toString().trim();
+                s.dispatcherPhone = form.dispatcherPhone.getText().toString().trim();
                 s.unit = form.unit.getText().toString().trim();
                 s.tariff = tariff;
                 if (form.isCharge) {
@@ -359,14 +389,13 @@ public class SettingsActivity extends Activity {
         Account a = new Account();
         a.title = "Новый счёт";
         a.fullName = "";
-        Account current = db.getAccount(currentAccountId);
         a.address = "";
-        a.city = current != null ? current.city : "Минеральные Воды";
+        a.city = "";
         a.email = "";
         a.active = true;
         long id = db.insertAccount(a);
         loadAccounts(id);
-        Toast.makeText(this, "Счёт добавлен. Заполните данные и нажмите «Сохранить настройки».", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Счёт добавлен. Заполните данные и нажмите «Сохранить установки».", Toast.LENGTH_LONG).show();
     }
 
     private void deleteAccount() {

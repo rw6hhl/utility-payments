@@ -1,5 +1,5 @@
 // app/build.gradle — конфигурация Android-приложения «Коммуналка».
-// Версия: V0.10. Минимальная версия Android 4.4 (API 19).
+// Версия: V0.11. Минимальная версия Android 4.4 (API 19).
 
 plugins {
     id 'com.android.application'
@@ -29,8 +29,8 @@ android {
         applicationId "com.rw6hhl.kommunalka"
         minSdk 19
         targetSdk 34
-        versionCode 10
-        versionName "V0.10"
+        versionCode 11
+        versionName "V0.11"
     }
 
     signingConfigs {

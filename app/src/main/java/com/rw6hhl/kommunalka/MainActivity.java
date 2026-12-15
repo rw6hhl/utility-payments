@@ -299,7 +299,7 @@ public class MainActivity extends Activity {
                 left.setOrientation(LinearLayout.VERTICAL);
                 left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
                 String prevText = row.previous == null ? "—" : CalcEngine.formatNumber(row.previous);
-                left.addView(Ui.text(this, "Предыдущее: " + prevText + " " + row.service.unit, 23, true, Color.parseColor("#17202A")));
+                left.addView(Ui.text(this, "Предыдущее: " + prevText + " " + row.service.unit, 18, true, Color.parseColor("#17202A")));
                 String curText = row.current == null ? "Текущее: введите показание" : "Сохранено: " + CalcEngine.formatNumber(row.current);
                 left.addView(Ui.text(this, curText, 19, false,
                         row.current == null ? Color.parseColor("#A15C00") : Color.parseColor("#1C7C3C")));

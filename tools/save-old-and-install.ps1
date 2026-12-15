@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $package = "com.rw6hhl.kommunalka"
-$apkUrl = "https://raw.githubusercontent.com/rw6hhl/utility-payments/main/apk/V0.10.apk"
+$apkUrl = "https://raw.githubusercontent.com/rw6hhl/utility-payments/main/apk/V0.10.apk?t=" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $work = Join-Path $env:TEMP "kommunalka-fix"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $apk = Join-Path $work "V0.10.apk"

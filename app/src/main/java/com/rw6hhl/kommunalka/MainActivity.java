@@ -48,6 +48,15 @@ public class MainActivity extends Activity {
     private Spinner accountSpinner;
     private LinearLayout rowsContainer;
     private TextView periodTitleView;
+    private Spinner periodMonthSpinner;
+    private Spinner periodYearSpinner;
+    private boolean ignorePeriodSpinner = false;
+    private String currentPeriod = CalcEngine.periodNow();
+    private static final int MIN_YEAR = 2000;
+    private static final String[] MONTH_NAMES = {
+            "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+            "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    };
     private TextView summaryView;
     private Button saveButton;
     private Button receiptButton;
@@ -132,6 +141,21 @@ public class MainActivity extends Activity {
         });
         root.addView(accountSpinner);
         root.addView(Ui.spacer(this, 10));
+
+        root.addView(Ui.text(this, "Месяц и год показаний (с 2000 года):", 21, true, Color.parseColor("#17202A")));
+        LinearLayout periodRow = new LinearLayout(this);
+        periodRow.setOrientation(LinearLayout.HORIZONTAL);
+        periodMonthSpinner = new Spinner(this);
+        periodMonthSpinner.setBackground(Ui.roundedStroke(this, Color.WHITE, 10, 2, Color.parseColor("#1F5A96")));
+        periodYearSpinner = new Spinner(this);
+        periodYearSpinner.setBackground(Ui.roundedStroke(this, Color.WHITE, 10, 2, Color.parseColor("#1F5A96")));
+        LinearLayout.LayoutParams monthLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f);
+        monthLp.rightMargin = Ui.dp(this, 6);
+        periodRow.addView(periodMonthSpinner, monthLp);
+        periodRow.addView(periodYearSpinner, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(periodRow);
+        root.addView(Ui.spacer(this, 10));
+        initPeriodSpinners();
 
         periodTitleView = Ui.text(this, "Показания за месяц", 24, true, Color.parseColor("#17365D"));
         root.addView(periodTitleView);
@@ -230,6 +254,129 @@ public class MainActivity extends Activity {
         return lp;
     }
 
+    private void initPeriodSpinners() {
+        String now = CalcEngine.periodNow();
+        int nowYear = 2026;
+        int nowMonth = 12;
+        try {
+            String[] parts = now.split("-");
+            nowYear = Integer.parseInt(parts[0]);
+            nowMonth = Integer.parseInt(parts[1]);
+        } catch (Exception ignored) {
+        }
+        currentPeriod = now;
+        List<String> years = new ArrayList<String>();
+        for (int y = nowYear; y >= MIN_YEAR; y--) years.add(String.valueOf(y));
+
+        final AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (ignorePeriodSpinner) return;
+                if (parent == periodYearSpinner) {
+                    int year = selectedYear();
+                    int month = Math.max(1, periodMonthSpinner.getSelectedItemPosition() + 1);
+                    updateMonthOptions(year, month);
+                }
+                onPeriodChanged();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        };
+
+        ignorePeriodSpinner = true;
+        periodYearSpinner.setAdapter(Ui.spinnerAdapter(this, years));
+        periodYearSpinner.setSelection(0, false);
+        periodMonthSpinner.setAdapter(Ui.spinnerAdapter(this, buildMonthList(nowYear, nowMonth)));
+        periodMonthSpinner.setSelection(nowMonth - 1, false);
+        periodYearSpinner.setOnItemSelectedListener(listener);
+        periodMonthSpinner.setOnItemSelectedListener(listener);
+        ignorePeriodSpinner = false;
+    }
+
+    private List<String> buildMonthList(int year, int currentMonth) {
+        List<String> months = new ArrayList<String>();
+        int nowYear = 2026;
+        try {
+            nowYear = Integer.parseInt(CalcEngine.periodNow().split("-")[0]);
+        } catch (Exception ignored) {
+        }
+        int max = year == nowYear ? Math.min(12, Math.max(1, currentMonth)) : 12;
+        for (int i = 0; i < max; i++) months.add(MONTH_NAMES[i]);
+        return months;
+    }
+
+    private void updateMonthOptions(int year, int desiredMonth) {
+        String now = CalcEngine.periodNow();
+        int nowYear = 2026;
+        int nowMonth = 12;
+        try {
+            String[] parts = now.split("-");
+            nowYear = Integer.parseInt(parts[0]);
+            nowMonth = Integer.parseInt(parts[1]);
+        } catch (Exception ignored) {
+        }
+        int max = year == nowYear ? Math.min(12, Math.max(1, nowMonth)) : 12;
+        List<String> months = new ArrayList<String>();
+        for (int i = 0; i < max; i++) months.add(MONTH_NAMES[i]);
+        boolean oldIgnore = ignorePeriodSpinner;
+        ignorePeriodSpinner = true;
+        periodMonthSpinner.setAdapter(Ui.spinnerAdapter(this, months));
+        int pos = Math.min(Math.max(desiredMonth - 1, 0), months.size() - 1);
+        periodMonthSpinner.setSelection(pos, false);
+        ignorePeriodSpinner = oldIgnore;
+    }
+
+    private int selectedYear() {
+        Object item = periodYearSpinner.getSelectedItem();
+        try {
+            return Integer.parseInt(String.valueOf(item));
+        } catch (Exception e) {
+            return 2026;
+        }
+    }
+
+    private int selectedMonth() {
+        int pos = periodMonthSpinner.getSelectedItemPosition();
+        return pos >= 0 ? pos + 1 : 1;
+    }
+
+    private void setPeriodSelection(String period) {
+        try {
+            String[] parts = period.split("-");
+            int year = Integer.parseInt(parts[0]);
+            int month = Integer.parseInt(parts[1]);
+            boolean oldIgnore = ignorePeriodSpinner;
+            ignorePeriodSpinner = true;
+            android.widget.ArrayAdapter<?> adapter = (android.widget.ArrayAdapter<?>) periodYearSpinner.getAdapter();
+            int yearPos = 0;
+            for (int i = 0; i < adapter.getCount(); i++) {
+                if (String.valueOf(adapter.getItem(i)).equals(String.valueOf(year))) {
+                    yearPos = i;
+                    break;
+                }
+            }
+            periodYearSpinner.setSelection(yearPos, false);
+            updateMonthOptions(year, month);
+            periodMonthSpinner.setSelection(Math.min(Math.max(month - 1, 0), periodMonthSpinner.getCount() - 1), false);
+            ignorePeriodSpinner = oldIgnore;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void onPeriodChanged() {
+        String newPeriod = String.format(Locale.US, "%04d-%02d", selectedYear(), selectedMonth());
+        if (newPeriod.equals(currentPeriod)) return;
+        if (!persistInputs(true)) {
+            setPeriodSelection(currentPeriod);
+            return;
+        }
+        currentPeriod = newPeriod;
+        prefs.edit().putString("selected_period", currentPeriod).apply();
+        refreshTable();
+    }
+
     private void loadAccounts(boolean restoreSelection) {
         long keepId = restoreSelection ? prefs.getLong("last_account", currentAccountId) : currentAccountId;
         accounts.clear();
@@ -261,7 +408,7 @@ public class MainActivity extends Activity {
     private void refreshTable() {
         Account account = db.getAccount(currentAccountId);
         if (account == null) return;
-        final String period = CalcEngine.periodNow();
+        final String period = currentPeriod;
         periodTitleView.setText("Показания за " + CalcEngine.periodTitle(period));
         CalcEngine.Summary summary = CalcEngine.calculate(db, currentAccountId, period);
 
@@ -354,20 +501,19 @@ public class MainActivity extends Activity {
         summaryView.setText(sb.toString());
     }
 
-    private void saveChargeRows(String period) {
-        String today = CalcEngine.today();
+    private void saveChargeRows(String period, String readingDate) {
         for (CalcEngine.Row row : rowMap.values()) {
             if (row.isCharge) {
                 double amount = row.cost == null ? 0.0 : row.cost;
-                db.saveReading(currentAccountId, row.service.key, period, today, amount, "charge");
+                db.saveReading(currentAccountId, row.service.key, period, readingDate, amount, "charge");
             }
         }
     }
 
     private boolean persistInputs(boolean showErrors) {
         if (currentAccountId < 0) return true;
-        String period = CalcEngine.periodNow();
-        String today = CalcEngine.today();
+        String period = currentPeriod;
+        String today = period.equals(CalcEngine.periodNow()) ? CalcEngine.today() : period + "-01";
         List<String> errors = new ArrayList<String>();
         Map<String, Double> pending = new LinkedHashMap<String, Double>();
 
@@ -406,7 +552,7 @@ public class MainActivity extends Activity {
         for (Map.Entry<String, Double> entry : pending.entrySet()) {
             db.saveReading(currentAccountId, entry.getKey(), period, today, entry.getValue(), "meter");
         }
-        saveChargeRows(period);
+        saveChargeRows(period, today);
         return true;
     }
 
@@ -414,7 +560,7 @@ public class MainActivity extends Activity {
         if (!persistInputs(true)) return;
         Account account = db.getAccount(currentAccountId);
         if (account == null) return;
-        String period = CalcEngine.periodNow();
+        String period = currentPeriod;
         CalcEngine.Summary summary = CalcEngine.calculate(db, currentAccountId, period);
         try {
             File pdf = PdfReceipt.generate(this, account, summary);
@@ -432,10 +578,15 @@ public class MainActivity extends Activity {
 
     private void submitReadingsToSuppliers() {
         if (submitRunning) return;
+        if (!currentPeriod.equals(CalcEngine.periodNow())) {
+            showBigDialog("Отправка показаний", "Отправка на сайты поставщиков доступна только за текущий месяц ("
+                    + CalcEngine.periodTitle(CalcEngine.periodNow()) + "). Выберите текущий месяц вверху экрана.");
+            return;
+        }
         if (!persistInputs(true)) return;
         Account account = db.getAccount(currentAccountId);
         if (account == null) return;
-        String period = CalcEngine.periodNow();
+        String period = currentPeriod;
         CalcEngine.Summary summary = CalcEngine.calculate(db, currentAccountId, period);
 
         submitQueue.clear();
@@ -586,7 +737,7 @@ public class MainActivity extends Activity {
         }
         try {
             PrintDocumentAdapter adapter = new FilePrintAdapter(pdf);
-            String jobName = "Квитанция " + CalcEngine.periodTitle(CalcEngine.periodNow());
+            String jobName = "Квитанция " + CalcEngine.periodTitle(currentPeriod);
             printManager.print(jobName, adapter, new PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setColorMode(PrintAttributes.COLOR_MODE_COLOR)

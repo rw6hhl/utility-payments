@@ -1,14 +1,14 @@
-# Скрипт переноса данных старой версии «Коммуналки» и установки V0.10 через ADB.
+﻿# Скрипт переноса данных старой версии «Коммуналки» и установки V0.12 через ADB.
 # Запускать на компьютере с подключённым по USB телефоном (включена отладка по USB).
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $package = "com.rw6hhl.kommunalka"
-$apkUrl = "https://raw.githubusercontent.com/rw6hhl/utility-payments/main/apk/V0.10.apk?t=" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$apkUrl = "https://raw.githubusercontent.com/rw6hhl/utility-payments/main/apk/V0.12.apk?t=" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $work = Join-Path $env:TEMP "kommunalka-fix"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
-$apk = Join-Path $work "V0.10.apk"
+$apk = Join-Path $work "V0.12.apk"
 $oldDb = Join-Path $work "kommunalka-old.db"
 
 $adbCandidates = @(
@@ -43,7 +43,7 @@ if (-not $connected) {
     exit 1
 }
 
-Write-Host "Скачиваю APK V0.10 с GitHub..."
+Write-Host "Скачиваю APK V0.12 с GitHub..."
 Invoke-WebRequest -Uri $apkUrl -OutFile $apk -UseBasicParsing
 if (-not (Test-Path $apk) -or (Get-Item $apk).Length -lt 10000) {
     Write-Host "Не удалось скачать APK." -ForegroundColor Red
@@ -52,15 +52,15 @@ if (-not (Test-Path $apk) -or (Get-Item $apk).Length -lt 10000) {
 
 Write-Host "Копирую APK в папку «Загрузки/Kommunalka» телефона..."
 & $adb shell mkdir -p /sdcard/Download/Kommunalka | Out-Null
-& $adb push $apk /sdcard/Download/Kommunalka/V0.10.apk | Out-Null
+& $adb push $apk /sdcard/Download/Kommunalka/V0.12.apk | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host "Не удалось скопировать APK в телефон." -ForegroundColor Red; exit 1 }
 
-Write-Host "Пробую установить V0.10 поверх старой версии (с сохранением данных)..."
+Write-Host "Пробую установить V0.12 поверх старой версии (с сохранением данных)..."
 $installOutput = & $adb install -r $apk 2>&1
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "Готово: V0.10 установлена поверх старой версии, данные сохранены." -ForegroundColor Green
+    Write-Host "Готово: V0.12 установлена поверх старой версии, данные сохранены." -ForegroundColor Green
     & $adb shell am start -n "$package/.MainActivity" | Out-Null
-    Write-Host "Файл APK также лежит в телефоне: Загрузки/Kommunalka/V0.10.apk"
+    Write-Host "Файл APK также лежит в телефоне: Загрузки/Kommunalka/V0.12.apk"
     exit 0
 }
 Write-Host "Поверх не установилось (подпись старой версии отличается). Сохраняю старую базу данных..." -ForegroundColor Yellow
@@ -84,10 +84,10 @@ if ($dbOk) {
     & $adb push $oldDb /sdcard/Download/Kommunalka/kommunalka-old.db | Out-Null
     Write-Host "Удаляю старую версию приложения..."
     & $adb uninstall $package | Out-Null
-    Write-Host "Устанавливаю V0.10..."
+    Write-Host "Устанавливаю V0.12..."
     $out2 = & $adb install $apk 2>&1
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Не удалось установить V0.10. Можно установить вручную: откройте на телефоне Загрузки/Kommunalka/V0.10.apk" -ForegroundColor Red
+        Write-Host "Не удалось установить V0.12. Можно установить вручную: откройте на телефоне Загрузки/Kommunalka/V0.12.apk" -ForegroundColor Red
         Write-Host ($out2 | Out-String)
         exit 1
     }
@@ -98,8 +98,8 @@ if ($dbOk) {
 }
 
 Write-Host "Не удалось автоматически сохранить базу данных старой версии (она не отладочная или закрыт доступ)." -ForegroundColor Red
-Write-Host "Можно один раз удалить старую версию и установить V0.10 из файла Загрузки/Kommunalka/V0.10.apk, затем ввести настройки заново."
-$answer = Read-Host "Всё равно удалить старую версию и установить V0.10? Введите ДА для продолжения"
+Write-Host "Можно один раз удалить старую версию и установить V0.12 из файла Загрузки/Kommunalka/V0.12.apk, затем ввести настройки заново."
+$answer = Read-Host "Всё равно удалить старую версию и установить V0.12? Введите ДА для продолжения"
 if ($answer -ne "ДА" -and $answer -ne "Да" -and $answer -ne "да") {
     Write-Host "Отменено. Старая версия не тронута."
     exit 0
@@ -108,7 +108,8 @@ if ($answer -ne "ДА" -and $answer -ne "Да" -and $answer -ne "да") {
 & $adb install $apk | Out-Null
 if ($LASTEXITCODE -eq 0) {
     & $adb shell am start -n "$package/.MainActivity" | Out-Null
-    Write-Host "V0.10 установлена. Настройте приложение заново (или восстановите копию в «Настройках»)." -ForegroundColor Green
+    Write-Host "V0.12 установлена. Настройте приложение заново (или восстановите копию в «Настройках»)." -ForegroundColor Green
 } else {
-    Write-Host "Не удалось установить. Откройте на телефоне Загрузки/Kommunalka/V0.10.apk и установите вручную." -ForegroundColor Red
+    Write-Host "Не удалось установить. Откройте на телефоне Загрузки/Kommunalka/V0.12.apk и установите вручную." -ForegroundColor Red
 }
+

@@ -1,10 +1,11 @@
 // Корневой build.gradle проекта «Коммуналка» (Android).
-// Версия: V0.5.
+// Версия: V0.6.
 // Назначение: подключение Android Gradle Plugin для сборки APK.
 
 buildscript {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
     dependencies {
@@ -15,6 +16,7 @@ buildscript {
 allprojects {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }

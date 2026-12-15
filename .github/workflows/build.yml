@@ -56,6 +56,6 @@ jobs:
           echo "Kommunalka-${VERSION}.apk" > apk/latest.txt
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add apk/
+          git add -f apk/
           git commit -m "Publish Kommunalka-${VERSION}.apk [skip ci]" || echo "Нечего коммитить"
           git push origin HEAD

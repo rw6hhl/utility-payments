@@ -1,0 +1,3 @@
+// settings.gradle проекта «Коммуналка» (Android).
+rootProject.name = "Kommunalka"
+include ':app'

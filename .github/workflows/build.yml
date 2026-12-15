@@ -1,0 +1,61 @@
+# build.yml — сборка APK «Коммуналка» через GitHub Actions.
+# Версия: V0.5.
+# Среда: ubuntu-24.04, JDK 17 (Temurin), Android SDK.
+
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Сборка debug-APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Установка JDK 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Установка Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      - name: Принятие лицензий SDK
+        run: yes | sdkmanager --licenses || true
+
+      - name: Права на gradlew
+        run: chmod +x gradlew
+
+      - name: Сборка APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Загрузка APK как артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kommunalka-debug
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Публикация APK в папку apk/
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: |
+          mkdir -p apk
+          VERSION=$(date +%Y%m%d-%H%M%S)
+          cp app/build/outputs/apk/debug/app-debug.apk apk/Kommunalka-${VERSION}.apk
+          echo "Kommunalka-${VERSION}.apk" > apk/latest.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add apk/
+          git commit -m "Publish Kommunalka-${VERSION}.apk [skip ci]" || echo "Нечего коммитить"
+          git push origin HEAD

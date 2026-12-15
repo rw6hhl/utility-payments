@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy">#17365D</color>
+    <color name="blue">#1F5A96</color>
+    <color name="green">#1C7C3C</color>
+    <color name="background">#F4F7FA</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text">#17202A</color>
+    <color name="muted">#4D5D6C</color>
+    <color name="border">#9DB3C8</color>
+    <color name="orange">#A15C00</color>
+    <color name="red">#A61B1B</color>
+</resources>

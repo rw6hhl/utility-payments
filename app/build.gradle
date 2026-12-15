@@ -1,0 +1,39 @@
+// app/build.gradle — конфигурация Android-приложения «Коммуналка».
+// Версия: V0.5. Минимальная версия Android 4.4 (API 19).
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.rw6hhl.kommunalka'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.rw6hhl.kommunalka"
+        minSdk 19
+        targetSdk 34
+        versionCode 5
+        versionName "V0.5"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+}

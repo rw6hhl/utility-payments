@@ -15,6 +15,7 @@ public class Service {
     public double lastReading = 0.0; // базовое/предыдущее показание
     public String lastDate = "";
     public String passwordEnc = "";
+    public String login = "";
     public String aggregatorPhone = "";
     public String dispatcherPhone = "";
 }

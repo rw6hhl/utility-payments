@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final int REQ_SETTINGS = 100;
     private static final int REQ_STORAGE_FIRST = 201;
     private static final int REQ_STORAGE_UPDATE = 202;
+    private static final int REQ_WEB_SUBMIT = 203;
 
     private DatabaseHelper db;
     private SharedPreferences prefs;
@@ -49,12 +50,17 @@ public class MainActivity extends Activity {
     private TextView summaryView;
     private Button saveButton;
     private Button receiptButton;
+    private Button sendReadingsButton;
     private Button settingsButton;
     private Button checkUpdateButton;
     private TextView updateStatusView;
     private boolean updateBusy = false;
     private File pendingInstallApk;
     private File pendingConflictApk;
+    private final List<PendingSubmit> submitQueue = new ArrayList<PendingSubmit>();
+    private final List<String> submitResults = new ArrayList<String>();
+    private boolean submitRunning = false;
+    private String activeWebLabel = "";
 
     private final List<Account> accounts = new ArrayList<Account>();
     private final Map<String, EditText> currentInputs = new LinkedHashMap<String, EditText>();
@@ -172,6 +178,15 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(receiptButton, withBottom(Ui.lpMatchWrap(), 10));
+
+        sendReadingsButton = Ui.button(this, "Отправить показания поставщику", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
+        sendReadingsButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                submitReadingsToSuppliers();
+            }
+        });
+        root.addView(sendReadingsButton, withBottom(Ui.lpMatchWrap(), 10));
 
         settingsButton = Ui.button(this, "Настройки", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
         settingsButton.setOnClickListener(new View.OnClickListener() {
@@ -404,6 +419,106 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             showBigDialog("Ошибка квитанции", "Не удалось сформировать PDF: " + e.getMessage());
         }
+    }
+
+    private static class PendingSubmit {
+        Service service;
+        double current;
+        String label;
+    }
+
+    private void submitReadingsToSuppliers() {
+        if (submitRunning) return;
+        if (!persistInputs(true)) return;
+        Account account = db.getAccount(currentAccountId);
+        if (account == null) return;
+        String period = CalcEngine.periodNow();
+        CalcEngine.Summary summary = CalcEngine.calculate(db, currentAccountId, period);
+
+        submitQueue.clear();
+        submitResults.clear();
+        for (CalcEngine.Row row : summary.rows) {
+            if (row.isCharge || row.current == null) continue;
+            PendingSubmit task = new PendingSubmit();
+            task.service = row.service;
+            task.current = row.current;
+            task.label = row.service.company.length() > 0 ? row.service.company : row.label;
+            submitQueue.add(task);
+        }
+        if (submitQueue.isEmpty()) {
+            showBigDialog("Отправка показаний", "Сначала введите текущие показания счётчиков, затем нажмите «Отправить показания поставщику» ещё раз.");
+            return;
+        }
+        submitRunning = true;
+        sendReadingsButton.setEnabled(false);
+        sendReadingsButton.setText("Отправка показаний…");
+        processNextSubmit();
+    }
+
+    private void processNextSubmit() {
+        if (submitQueue.isEmpty()) {
+            submitRunning = false;
+            sendReadingsButton.setEnabled(true);
+            sendReadingsButton.setText("Отправить показания поставщику");
+            showSubmitResults();
+            return;
+        }
+        final PendingSubmit task = submitQueue.remove(0);
+        String key = task.service.key;
+        if ("tko".equals(key)) {
+            submitResults.add(task.label + ": передача показаний не требуется");
+            processNextSubmit();
+            return;
+        }
+        if (!"electricity".equals(key) && !"water".equals(key) && !"gas".equals(key)) {
+            submitResults.add(task.label + ": отправка на сайт не настроена");
+            processNextSubmit();
+            return;
+        }
+        final String login = task.service.login.trim().length() > 0 ? task.service.login.trim() : task.service.accountNumber.trim();
+        final String password = CryptoHelper.decrypt(this, task.service.passwordEnc);
+        if (login.length() == 0) {
+            submitResults.add(task.label + ": не указан лицевой счёт или логин в «Настройках»");
+            processNextSubmit();
+            return;
+        }
+        if (password.length() == 0) {
+            submitResults.add(task.label + ": не указан пароль в «Настройках»");
+            processNextSubmit();
+            return;
+        }
+        if ("electricity".equals(key)) {
+            final Service service = task.service;
+            final double value = task.current;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    final SupplierSubmitter.Result result = SupplierSubmitter.submitElectricity(service, login, password, value);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            submitResults.add(task.label + ": " + result.message);
+                            processNextSubmit();
+                        }
+                    });
+                }
+            }).start();
+            return;
+        }
+        activeWebLabel = task.label;
+        Intent intent = new Intent(this, WebSubmitActivity.class);
+        intent.putExtra(WebSubmitActivity.EXTRA_KEY, key);
+        intent.putExtra(WebSubmitActivity.EXTRA_LOGIN, login);
+        intent.putExtra(WebSubmitActivity.EXTRA_PASSWORD, password);
+        intent.putExtra(WebSubmitActivity.EXTRA_VALUE, String.valueOf(Math.round(task.current)));
+        intent.putExtra(WebSubmitActivity.EXTRA_COMPANY, task.label);
+        startActivityForResult(intent, REQ_WEB_SUBMIT);
+    }
+
+    private void showSubmitResults() {
+        StringBuilder sb = new StringBuilder();
+        for (String line : submitResults) sb.append("• ").append(line).append("\n");
+        showBigDialog("Отправка показаний поставщику", sb.toString().trim());
     }
 
     private Uri receiptUri(File pdf) {
@@ -723,6 +838,16 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_SETTINGS) {
             loadAccounts(true);
+        } else if (requestCode == REQ_WEB_SUBMIT) {
+            boolean ok = resultCode == RESULT_OK;
+            String message = data != null ? data.getStringExtra("message") : null;
+            if (message == null || message.length() == 0) {
+                message = ok ? "отправка завершена" : "отправка отменена или не подтверждена";
+            }
+            String label = activeWebLabel.length() > 0 ? activeWebLabel : "Услуга";
+            activeWebLabel = "";
+            submitResults.add(label + ": " + message);
+            processNextSubmit();
         }
     }
 

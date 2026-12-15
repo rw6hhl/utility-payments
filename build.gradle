@@ -1,5 +1,5 @@
 // Корневой build.gradle проекта «Коммуналка» (Android).
-// Версия: V0.8.
+// Версия: V0.9.
 // Назначение: подключение Android Gradle Plugin для сборки APK.
 
 buildscript {

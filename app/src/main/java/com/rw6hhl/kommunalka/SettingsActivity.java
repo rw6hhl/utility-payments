@@ -46,6 +46,7 @@ public class SettingsActivity extends Activity {
         CheckBox enabled;
         EditText company;
         EditText accountNumber;
+        EditText login;
         EditText tariff;
         EditText unit;
         EditText previous;
@@ -316,6 +317,9 @@ public class SettingsActivity extends Activity {
         addField(card, "Название компании", form.company);
         form.accountNumber = Ui.edit(this, s.accountNumber, 21, Ui.textInput());
         addField(card, "Номер лицевого счёта", form.accountNumber);
+        form.login = Ui.edit(this, s.login, 21, Ui.textInput());
+        form.login.setHint("если пусто — используется номер лицевого счёта");
+        addField(card, "Логин личного кабинета", form.login);
         form.aggregatorPhone = Ui.edit(this, s.aggregatorPhone, 21, Ui.phoneInput());
         form.aggregatorPhone.setHint("например, 112 или телефон агрегатора");
         addField(card, "Номер агрегатора", form.aggregatorPhone);
@@ -334,7 +338,7 @@ public class SettingsActivity extends Activity {
 
         form.password = Ui.edit(this, CryptoHelper.decrypt(this, s.passwordEnc), 21, Ui.passwordInput());
         form.password.setHint("Пароль личного кабинета");
-        addField(card, form.isCharge ? "Пароль кабинета tkosk.ru (хранится зашифрованно)" : "Пароль личного кабинета (хранится зашифрованно)", form.password);
+        addField(card, "Пароль личного кабинета (для отправки показаний, хранится зашифрованно)", form.password);
 
         serviceForms.put(s.key, form);
         LinearLayout.LayoutParams lp = Ui.lpMatchWrap();
@@ -379,6 +383,7 @@ public class SettingsActivity extends Activity {
                 s.enabled = form.enabled.isChecked();
                 s.company = form.company.getText().toString().trim();
                 s.accountNumber = form.accountNumber.getText().toString().trim();
+                s.login = form.login.getText().toString().trim();
                 s.aggregatorPhone = form.aggregatorPhone.getText().toString().trim();
                 s.dispatcherPhone = form.dispatcherPhone.getText().toString().trim();
                 s.unit = form.unit.getText().toString().trim();

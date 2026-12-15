@@ -16,7 +16,7 @@ import java.util.List;
 /** Локальная база данных Android-версии «Коммуналки». */
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "kommunalka.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -46,6 +46,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "last_reading REAL DEFAULT 0," +
                 "last_date TEXT," +
                 "password_enc TEXT," +
+                "login TEXT," +
                 "aggregator_phone TEXT DEFAULT ''," +
                 "dispatcher_phone TEXT DEFAULT ''," +
                 "UNIQUE(account_id, service_key))");
@@ -70,6 +71,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("DELETE FROM readings");
             db.execSQL("DELETE FROM services");
             db.execSQL("DELETE FROM accounts");
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE services ADD COLUMN login TEXT");
         }
     }
 
@@ -237,6 +241,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         s.passwordEnc = safe(c.getString(c.getColumnIndexOrThrow("password_enc")));
         s.aggregatorPhone = safe(c.getString(c.getColumnIndexOrThrow("aggregator_phone")));
         s.dispatcherPhone = safe(c.getString(c.getColumnIndexOrThrow("dispatcher_phone")));
+        s.login = safe(c.getString(c.getColumnIndexOrThrow("login")));
         if (s.serviceType.length() == 0) s.serviceType = defaultType(s.key);
         return s;
     }
@@ -264,6 +269,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         v.put("last_reading", s.lastReading);
         v.put("last_date", safe(s.lastDate));
         v.put("password_enc", safe(s.passwordEnc));
+        v.put("login", safe(s.login));
         v.put("aggregator_phone", safe(s.aggregatorPhone));
         v.put("dispatcher_phone", safe(s.dispatcherPhone));
         return v;

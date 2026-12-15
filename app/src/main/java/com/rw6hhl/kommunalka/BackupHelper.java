@@ -193,7 +193,7 @@ public final class BackupHelper {
     /** Восстанавливает данные из копии, только если база пуста (первый запуск после переустановки). */
     public static boolean restoreIfEmpty(Context context, DatabaseHelper db) {
         try {
-            if (db.countAccounts() > 0) return false;
+            if (db.countAccounts() > 0 && !db.isBlankDefaultAccount()) return false;
             String json = readBackup(context);
             if (json == null || json.trim().length() == 0) return false;
             db.importDataJson(json);
@@ -206,7 +206,7 @@ public final class BackupHelper {
     /** Импорт старой базы SQLite (kommunalka-old.db) из «Загрузки/Kommunalka» при первом запуске. */
     public static boolean restoreLegacySqliteIfEmpty(Context context, DatabaseHelper db) {
         try {
-            if (db.countAccounts() > 0) return false;
+            if (db.countAccounts() > 0 && !db.isBlankDefaultAccount()) return false;
             byte[] data = readFile(context, "kommunalka-old.db");
             if (data == null || data.length < 100) return false;
             File tmp = new File(context.getFilesDir(), "kommunalka-legacy-import.db");

@@ -352,6 +352,30 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return Double.NaN;
     }
 
+    /** Пустая заготовка счёта, созданная при первом запуске (в ней нет пользовательских данных). */
+    public boolean isBlankDefaultAccount() {
+        try {
+            List<Account> list = getAccounts();
+            if (list.size() != 1) return false;
+            Account a = list.get(0);
+            if (!"Основной счёт".equals(a.title) || a.fullName.length() > 0 || a.address.length() > 0
+                    || a.city.length() > 0 || a.email.length() > 0) return false;
+            Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM readings", null);
+            try {
+                if (c.moveToFirst() && c.getInt(0) > 0) return false;
+            } finally {
+                c.close();
+            }
+            for (Service s : getServices(a.id)) {
+                if (s.accountNumber.length() > 0 || s.tariff != 0 || s.quantity != 0 || s.lastReading != 0
+                        || s.passwordEnc.length() > 0 || s.login.length() > 0) return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Импорт данных из старой базы SQLite (kommunalka.db версий V0.6–V0.9). */
     public boolean importLegacySqlite(java.io.File legacyFile) {
         SQLiteDatabase legacy = null;

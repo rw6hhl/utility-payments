@@ -352,6 +352,156 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return Double.NaN;
     }
 
+    /** Импорт данных из старой базы SQLite (kommunalka.db версий V0.6–V0.9). */
+    public boolean importLegacySqlite(java.io.File legacyFile) {
+        SQLiteDatabase legacy = null;
+        try {
+            legacy = SQLiteDatabase.openDatabase(legacyFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+            if (!tableExists(legacy, "accounts") || !tableExists(legacy, "services")) return false;
+            SQLiteDatabase db = getWritableDatabase();
+            db.beginTransaction();
+            try {
+                db.execSQL("DELETE FROM readings");
+                db.execSQL("DELETE FROM services");
+                db.execSQL("DELETE FROM accounts");
+
+                Cursor c = legacy.rawQuery("SELECT * FROM accounts ORDER BY id ASC", null);
+                try {
+                    while (c.moveToNext()) {
+                        ContentValues v = new ContentValues();
+                        v.put("id", longCol(c, "id", 0));
+                        v.put("title", strCol(c, "title", "Основной счёт"));
+                        v.put("full_name", strCol(c, "full_name", ""));
+                        v.put("address", strCol(c, "address", ""));
+                        v.put("city", strCol(c, "city", ""));
+                        v.put("email", strCol(c, "email", ""));
+                        v.put("active", intCol(c, "active", 1));
+                        db.insertWithOnConflict("accounts", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+                    }
+                } finally {
+                    c.close();
+                }
+
+                boolean hasPhones = hasColumn(legacy, "services", "aggregator_phone");
+                boolean hasDispatcher = hasColumn(legacy, "services", "dispatcher_phone");
+                boolean hasLogin = hasColumn(legacy, "services", "login");
+                c = legacy.rawQuery("SELECT * FROM services ORDER BY id ASC", null);
+                try {
+                    while (c.moveToNext()) {
+                        ContentValues v = new ContentValues();
+                        v.put("id", longCol(c, "id", 0));
+                        v.put("account_id", longCol(c, "account_id", 0));
+                        v.put("service_key", strCol(c, "service_key", ""));
+                        v.put("company", strCol(c, "company", ""));
+                        v.put("account_number", strCol(c, "account_number", ""));
+                        v.put("unit", strCol(c, "unit", ""));
+                        v.put("service_type", strCol(c, "service_type", "meter"));
+                        v.put("tariff", doubleCol(c, "tariff", 0));
+                        v.put("quantity", doubleCol(c, "quantity", 0));
+                        v.put("enabled", intCol(c, "enabled", 1));
+                        v.put("last_reading", doubleCol(c, "last_reading", 0));
+                        v.put("last_date", strCol(c, "last_date", ""));
+                        v.put("password_enc", strCol(c, "password_enc", ""));
+                        v.put("aggregator_phone", hasPhones ? strCol(c, "aggregator_phone", "") : "");
+                        v.put("dispatcher_phone", hasDispatcher ? strCol(c, "dispatcher_phone", "") : "");
+                        v.put("login", hasLogin ? strCol(c, "login", "") : "");
+                        db.insertWithOnConflict("services", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+                    }
+                } finally {
+                    c.close();
+                }
+
+                if (tableExists(legacy, "readings")) {
+                    c = legacy.rawQuery("SELECT * FROM readings ORDER BY id ASC", null);
+                    try {
+                        while (c.moveToNext()) {
+                            ContentValues v = new ContentValues();
+                            v.put("id", longCol(c, "id", 0));
+                            v.put("account_id", longCol(c, "account_id", 0));
+                            v.put("service_key", strCol(c, "service_key", ""));
+                            v.put("period", strCol(c, "period", ""));
+                            v.put("reading_date", strCol(c, "reading_date", ""));
+                            v.put("value", doubleCol(c, "value", 0));
+                            v.put("kind", strCol(c, "kind", "meter"));
+                            db.insertWithOnConflict("readings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+                        }
+                    } finally {
+                        c.close();
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            return countAccounts() > 0;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (legacy != null) {
+                try {
+                    legacy.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private static boolean tableExists(SQLiteDatabase db, String table) {
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[]{table});
+            return c.moveToFirst();
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
+        Cursor c = null;
+        try {
+            c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+            while (c.moveToNext()) {
+                if (column.equals(c.getString(c.getColumnIndexOrThrow("name")))) return true;
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return false;
+    }
+
+    private static String strCol(Cursor c, String name, String def) {
+        int i = c.getColumnIndex(name);
+        if (i < 0 || c.isNull(i)) return def;
+        return c.getString(i);
+    }
+
+    private static long longCol(Cursor c, String name, long def) {
+        int i = c.getColumnIndex(name);
+        if (i < 0 || c.isNull(i)) return def;
+        try {
+            return c.getLong(i);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    private static int intCol(Cursor c, String name, int def) {
+        return (int) longCol(c, name, def);
+    }
+
+    private static double doubleCol(Cursor c, String name, double def) {
+        int i = c.getColumnIndex(name);
+        if (i < 0 || c.isNull(i)) return def;
+        try {
+            return c.getDouble(i);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
     /** Экспорт всей базы в JSON для резервной копии. */
     public String exportDataJson() throws Exception {
         JSONObject root = new JSONObject();

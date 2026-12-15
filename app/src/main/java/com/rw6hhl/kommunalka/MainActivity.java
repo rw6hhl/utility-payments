@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private static final int REQ_STORAGE_FIRST = 201;
     private static final int REQ_STORAGE_UPDATE = 202;
     private static final int REQ_WEB_SUBMIT = 203;
+    private static final int REQ_STORAGE_INSTALL = 204;
 
     private DatabaseHelper db;
     private SharedPreferences prefs;
@@ -57,6 +58,7 @@ public class MainActivity extends Activity {
     private boolean updateBusy = false;
     private File pendingInstallApk;
     private File pendingConflictApk;
+    private File pendingPublicApk;
     private final List<PendingSubmit> submitQueue = new ArrayList<PendingSubmit>();
     private final List<String> submitResults = new ArrayList<String>();
     private boolean submitRunning = false;
@@ -73,7 +75,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(this);
         prefs = getSharedPreferences("kommunalka", MODE_PRIVATE);
-        boolean restored = BackupHelper.restoreIfEmpty(this, db);
+        boolean restored = BackupHelper.restoreLegacySqliteIfEmpty(this, db);
+        if (!restored) restored = BackupHelper.restoreIfEmpty(this, db);
         if (!restored) db.ensureDefaultAccount();
         buildUi();
         loadAccounts(true);
@@ -683,8 +686,14 @@ public class MainActivity extends Activity {
                             updateBusy = false;
                             checkUpdateButton.setEnabled(true);
                             checkUpdateButton.setText("Проверить обновление");
-                            updateStatusView.setText("Скачано: " + file.getName() + ". Запускаю установку…");
-                            installApk(file);
+                            if (BackupHelper.needsStoragePermission(MainActivity.this) && Build.VERSION.SDK_INT >= 23) {
+                                pendingPublicApk = file;
+                                updateStatusView.setText("Скачано. Разрешите доступ к папке «Загрузки» для сохранения файла…");
+                                requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                        android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE_INSTALL);
+                                return;
+                            }
+                            publishApkAndInstall(file);
                         }
                     });
                 } catch (final Exception e) {
@@ -701,6 +710,17 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private void publishApkAndInstall(File file) {
+        try {
+            String path = BackupHelper.exportApk(this, file);
+            updateStatusView.setText("Файл сохранён: " + path + ". Запускаю установку…");
+            installApk(file);
+        } catch (Exception e) {
+            updateStatusView.setText("Не удалось сохранить APK в «Загрузки/Kommunalka»");
+            showBigDialog("Обновление", "Не удалось сохранить APK в папку «Загрузки/Kommunalka»: " + e.getMessage());
+        }
     }
 
     @Override
@@ -778,8 +798,20 @@ public class MainActivity extends Activity {
                     performSignatureMismatchMigration(apk);
                 }
             }
+        } else if (requestCode == REQ_STORAGE_INSTALL) {
+            File apk = pendingPublicApk;
+            pendingPublicApk = null;
+            if (apk != null) {
+                if (BackupHelper.needsStoragePermission(this)) {
+                    updateStatusView.setText("Скачанный файл не сохранён: нет доступа к «Загрузкам»");
+                    showBigDialog("Обновление", "Без разрешения на доступ к файлам нельзя сохранить APK в папку «Загрузки/Kommunalka». Разрешите доступ в настройках Android и повторите проверку обновления.");
+                } else {
+                    publishApkAndInstall(apk);
+                }
+            }
         } else if (requestCode == REQ_STORAGE_FIRST) {
-            boolean restored = BackupHelper.restoreIfEmpty(this, db);
+            boolean restored = BackupHelper.restoreLegacySqliteIfEmpty(this, db);
+            if (!restored) restored = BackupHelper.restoreIfEmpty(this, db);
             if (restored) {
                 loadAccounts(true);
             } else {
@@ -822,7 +854,7 @@ public class MainActivity extends Activity {
             }
         }
         pendingInstallApk = null;
-        Uri uri = Uri.parse("content://" + getPackageName() + ".files/update/" + apk.getName());
+        Uri uri = Uri.parse("content://" + getPackageName() + ".files/apk/" + apk.getName());
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(uri, "application/vnd.android.package-archive");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);

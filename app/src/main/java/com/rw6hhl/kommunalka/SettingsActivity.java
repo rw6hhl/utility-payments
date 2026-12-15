@@ -3,6 +3,7 @@ package com.rw6hhl.kommunalka;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
@@ -27,6 +28,7 @@ import java.util.Map;
 public class SettingsActivity extends Activity {
     private static final int MAX_ACCOUNTS = 10;
     private static final int REQ_STORAGE_BACKUP = 301;
+    private static final int REQ_PICK_LEGACY_DB = 302;
 
     private DatabaseHelper db;
     private final List<Account> accounts = new ArrayList<Account>();
@@ -195,7 +197,23 @@ public class SettingsActivity extends Activity {
                 requestBackupAction(2);
             }
         });
-        root.addView(importBtn, withBottom(Ui.lpMatchWrap(), 12));
+        root.addView(importBtn, withBottom(Ui.lpMatchWrap(), 10));
+
+        Button legacyBtn = Ui.button(this, "Импортировать старую базу (.db)", Color.parseColor("#4D5D6C"), Color.parseColor("#343F4A"));
+        legacyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(intent, REQ_PICK_LEGACY_DB);
+                } catch (Exception e) {
+                    showBigDialog("Импорт старой базы", "На устройстве нет файлового менеджера для выбора файла.");
+                }
+            }
+        });
+        root.addView(legacyBtn, withBottom(Ui.lpMatchWrap(), 12));
 
         Button saveBtn = Ui.button(this, "Сохранить установки", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
         saveBtn.setOnClickListener(new View.OnClickListener() {
@@ -509,6 +527,22 @@ public class SettingsActivity extends Activity {
             Toast.makeText(this, "Данные восстановлены из копии", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             showBigDialog("Восстановление", "Не удалось восстановить данные: " + e.getMessage());
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_LEGACY_DB && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            boolean ok = BackupHelper.importLegacyFromUri(this, db, data.getData());
+            if (ok) {
+                currentAccountId = -1;
+                loadAccounts(-1);
+                getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
+                Toast.makeText(this, "Данные из старой базы импортированы", Toast.LENGTH_LONG).show();
+            } else {
+                showBigDialog("Импорт старой базы", "Не удалось прочитать файл. Выберите файл kommunalka-old.db (база данных SQLite) из папки «Загрузки/Kommunalka».");
+            }
         }
     }
 

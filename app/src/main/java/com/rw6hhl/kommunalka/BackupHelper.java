@@ -124,21 +124,38 @@ public final class BackupHelper {
         ContentResolver resolver = context.getContentResolver();
         Uri collection = Uri.parse(DOWNLOADS_URI);
         Cursor cursor = null;
+        byte[] data = null;
         try {
             cursor = resolver.query(collection, new String[]{"_id"},
                     "_display_name=? AND relative_path LIKE ?",
                     new String[]{name, "%" + FOLDER + "%"}, null);
-            if (cursor == null || !cursor.moveToFirst()) return null;
-            Uri uri = ContentUris.withAppendedId(collection, cursor.getLong(0));
-            InputStream in = resolver.openInputStream(uri);
-            if (in == null) return null;
+            if (cursor != null && cursor.moveToFirst()) {
+                Uri uri = ContentUris.withAppendedId(collection, cursor.getLong(0));
+                InputStream in = resolver.openInputStream(uri);
+                if (in != null) {
+                    try {
+                        data = readAll(in);
+                    } finally {
+                        in.close();
+                    }
+                }
+            }
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        if (data != null) return data;
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER);
+        File file = new File(dir, name);
+        if (!file.exists()) return null;
+        try {
+            FileInputStream in = new FileInputStream(file);
             try {
                 return readAll(in);
             } finally {
                 in.close();
             }
-        } finally {
-            if (cursor != null) cursor.close();
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -183,6 +200,55 @@ public final class BackupHelper {
             return db.countAccounts() > 0;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Импорт старой базы SQLite (kommunalka-old.db) из «Загрузки/Kommunalka» при первом запуске. */
+    public static boolean restoreLegacySqliteIfEmpty(Context context, DatabaseHelper db) {
+        try {
+            if (db.countAccounts() > 0) return false;
+            byte[] data = readFile(context, "kommunalka-old.db");
+            if (data == null || data.length < 100) return false;
+            File tmp = new File(context.getFilesDir(), "kommunalka-legacy-import.db");
+            FileOutputStream out = new FileOutputStream(tmp);
+            try {
+                out.write(data);
+            } finally {
+                out.close();
+            }
+            boolean ok = db.importLegacySqlite(tmp);
+            tmp.delete();
+            return ok;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Импорт выбранного пользователем файла старой базы SQLite. */
+    public static boolean importLegacyFromUri(Context context, DatabaseHelper db, Uri uri) {
+        File tmp = null;
+        try {
+            InputStream in = context.getContentResolver().openInputStream(uri);
+            if (in == null) return false;
+            byte[] data;
+            try {
+                data = readAll(in);
+            } finally {
+                in.close();
+            }
+            if (data == null || data.length < 100) return false;
+            tmp = new File(context.getFilesDir(), "kommunalka-legacy-import.db");
+            FileOutputStream out = new FileOutputStream(tmp);
+            try {
+                out.write(data);
+            } finally {
+                out.close();
+            }
+            return db.importLegacySqlite(tmp);
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (tmp != null) tmp.delete();
         }
     }
 

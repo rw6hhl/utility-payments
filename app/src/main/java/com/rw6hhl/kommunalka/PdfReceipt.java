@@ -96,7 +96,7 @@ public final class PdfReceipt {
         paint.setColor(Color.DKGRAY);
         canvas.drawText("Документ носит расчётный характер. Официальную квитанцию поставщика смотрите на сайте компании.", 28, y, paint);
         y += 14;
-        canvas.drawText("Коммуналка " + "V0.5", 28, y, paint);
+        canvas.drawText("Коммуналка V0.6", 28, y, paint);
 
         document.finishPage(page);
         FileOutputStream out = new FileOutputStream(file);

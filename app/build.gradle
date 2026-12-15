@@ -13,8 +13,8 @@ android {
         applicationId "com.rw6hhl.kommunalka"
         minSdk 19
         targetSdk 34
-        versionCode 5
-        versionName "V0.5"
+        versionCode 6
+        versionName "V0.6"
     }
 
     buildTypes {

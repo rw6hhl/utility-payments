@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.print.PageRange;
@@ -47,6 +48,10 @@ public class MainActivity extends Activity {
     private Button saveButton;
     private Button receiptButton;
     private Button settingsButton;
+    private Button checkUpdateButton;
+    private TextView updateStatusView;
+    private boolean updateBusy = false;
+    private File pendingInstallApk;
 
     private final List<Account> accounts = new ArrayList<Account>();
     private final Map<String, EditText> currentInputs = new LinkedHashMap<String, EditText>();
@@ -161,7 +166,27 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        root.addView(settingsButton, Ui.lpMatchWrap());
+        root.addView(settingsButton, withBottom(Ui.lpMatchWrap(), 12));
+
+        LinearLayout updateCard = new LinearLayout(this);
+        updateCard.setOrientation(LinearLayout.VERTICAL);
+        updateCard.setBackground(Ui.roundedStroke(this, Color.WHITE, 12, 1, Color.parseColor("#9DB3C8")));
+        updateCard.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        updateCard.addView(Ui.text(this, "Обновление программы", 23, true, Color.parseColor("#17365D")));
+        updateStatusView = Ui.text(this, "Установлена версия " + GitHubUpdater.currentVersion(this), 19, false, Color.parseColor("#4D5D6C"));
+        updateStatusView.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 8));
+        updateCard.addView(updateStatusView);
+        checkUpdateButton = Ui.button(this, "Проверить обновление", Color.parseColor("#1F5A96"), Color.parseColor("#163F6A"));
+        checkUpdateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                checkForUpdates();
+            }
+        });
+        updateCard.addView(checkUpdateButton);
+        updateCard.addView(Ui.spacer(this, 4));
+        updateCard.addView(Ui.text(this, "Обновления скачиваются из папки apk репозитория GitHub: файлы вида V0.6.apk.", 17, false, Color.parseColor("#4D5D6C")));
+        root.addView(updateCard, Ui.lpMatchWrap());
 
         setContentView(scroll);
     }
@@ -447,6 +472,154 @@ public class MainActivity extends Activity {
             startActivity(Intent.createChooser(intent, "Отправить квитанцию"));
         } catch (Exception e) {
             showBigDialog("Отправка", "Не удалось открыть список приложений: " + e.getMessage());
+        }
+    }
+
+    private void checkForUpdates() {
+        if (updateBusy) return;
+        updateBusy = true;
+        if (checkUpdateButton != null) {
+            checkUpdateButton.setEnabled(false);
+            checkUpdateButton.setText("Проверяю обновление…");
+        }
+        updateStatusView.setText("Связь с GitHub…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final GitHubUpdater.Result result = GitHubUpdater.findLatest();
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateBusy = false;
+                        checkUpdateButton.setEnabled(true);
+                        checkUpdateButton.setText("Проверить обновление");
+                        if (!result.ok) {
+                            updateStatusView.setText("Ошибка проверки обновления");
+                            showBigDialog("Обновление", result.message);
+                            return;
+                        }
+                        String current = GitHubUpdater.currentVersion(MainActivity.this);
+                        if (GitHubUpdater.compareVersions(result.version, current) <= 0) {
+                            updateStatusView.setText("Установлена последняя версия " + current);
+                            showBigDialog("Обновление", "У вас уже установлена последняя версия " + current + ".");
+                            return;
+                        }
+                        updateStatusView.setText("Доступна версия " + result.version);
+                        AlertDialog.Builder builder = new AlertDialog.Builder(MainActivity.this);
+                        builder.setTitle("Доступно обновление " + result.version);
+                        builder.setMessage("Текущая версия: " + current + "\nНовая версия: " + result.version
+                                + "\n\nСкачать и установить обновление?");
+                        builder.setPositiveButton("Скачать", new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                startUpdateDownload(result);
+                            }
+                        });
+                        builder.setNegativeButton("Позже", null);
+                        AlertDialog dialog = builder.create();
+                        dialog.show();
+                        makeDialogBig(dialog);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void startUpdateDownload(final GitHubUpdater.Result result) {
+        if (updateBusy) return;
+        updateBusy = true;
+        checkUpdateButton.setEnabled(false);
+        checkUpdateButton.setText("Скачивание…");
+        updateStatusView.setText("Скачивание " + result.fileName + "…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final File file = GitHubUpdater.download(MainActivity.this, result.url, result.fileName);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            updateBusy = false;
+                            checkUpdateButton.setEnabled(true);
+                            checkUpdateButton.setText("Проверить обновление");
+                            updateStatusView.setText("Скачано: " + file.getName() + ". Запускаю установку…");
+                            installApk(file);
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            updateBusy = false;
+                            checkUpdateButton.setEnabled(true);
+                            checkUpdateButton.setText("Проверить обновление");
+                            updateStatusView.setText("Не удалось скачать обновление");
+                            showBigDialog("Обновление", "Не удалось скачать APK: " + e.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstallApk != null && pendingInstallApk.exists()) {
+            boolean allowed = Build.VERSION.SDK_INT < 26;
+            if (!allowed) {
+                try {
+                    allowed = getPackageManager().canRequestPackageInstalls();
+                } catch (Exception ignored) {
+                    allowed = false;
+                }
+            }
+            if (allowed) {
+                File file = pendingInstallApk;
+                pendingInstallApk = null;
+                installApk(file);
+            }
+        }
+    }
+
+    private void installApk(final File apk) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                if (!getPackageManager().canRequestPackageInstalls()) {
+                    pendingInstallApk = apk;
+                    AlertDialog.Builder builder = new AlertDialog.Builder(this);
+                    builder.setTitle("Разрешите установку");
+                    builder.setMessage("Для установки обновления разрешите приложению «Коммуналка» установку приложений из неизвестных источников, затем повторите установку.");
+                    builder.setPositiveButton("Разрешить", new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            try {
+                                Intent settingsIntent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + getPackageName()));
+                                startActivity(settingsIntent);
+                            } catch (Exception e) {
+                                showBigDialog("Установка", "Откройте настройки Android → Приложения → Коммуналка → Установка неизвестных приложений.");
+                            }
+                        }
+                    });
+                    builder.setNegativeButton("Отмена", null);
+                    AlertDialog dialog = builder.create();
+                    dialog.show();
+                    makeDialogBig(dialog);
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        pendingInstallApk = null;
+        Uri uri = Uri.parse("content://" + getPackageName() + ".files/update/" + apk.getName());
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            showBigDialog("Установка", "Не удалось открыть установщик APK: " + e.getMessage());
         }
     }
 

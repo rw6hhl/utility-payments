@@ -1,5 +1,5 @@
 # build.yml — сборка APK «Коммуналка» через GitHub Actions.
-# Версия: V0.5.
+# Версия: V0.6.
 # Среда: ubuntu-24.04, JDK 17 (Temurin), Android SDK.
 
 name: Build APK
@@ -57,11 +57,12 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         run: |
           mkdir -p apk
-          VERSION=$(date +%Y%m%d-%H%M%S)
-          cp app/build/outputs/apk/debug/app-debug.apk apk/Kommunalka-${VERSION}.apk
-          echo "Kommunalka-${VERSION}.apk" > apk/latest.txt
+          VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle | head -1)
+          if [ -z "$VERSION" ]; then VERSION="V0.0"; fi
+          cp app/build/outputs/apk/debug/app-debug.apk "apk/${VERSION}.apk"
+          echo "${VERSION}.apk" > apk/latest.txt
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f apk/
-          git commit -m "Publish Kommunalka-${VERSION}.apk [skip ci]" || echo "Нечего коммитить"
+          git commit -m "Publish ${VERSION}.apk [skip ci]" || echo "Нечего коммитить"
           git push origin HEAD

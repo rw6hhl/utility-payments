@@ -205,6 +205,7 @@ public class SettingsActivity extends Activity {
         }
         List<String> labels = new ArrayList<String>();
         for (Account a : accounts) labels.add(a.title + " — " + a.fullName);
+        ignoreSpinner = true;
         accountSpinner.setAdapter(Ui.spinnerAdapter(this, labels));
         int pos = 0;
         if (selectId >= 0) {
@@ -222,7 +223,6 @@ public class SettingsActivity extends Activity {
                 }
             }
         }
-        ignoreSpinner = true;
         accountSpinner.setSelection(pos, false);
         currentAccountId = accounts.get(pos).id;
         ignoreSpinner = false;

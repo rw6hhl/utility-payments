@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
         }
         List<String> labels = new ArrayList<String>();
         for (Account a : accounts) labels.add(a.title + " — " + a.fullName);
+        ignoreSpinner = true;
         accountSpinner.setAdapter(Ui.spinnerAdapter(this, labels));
         int pos = 0;
         for (int i = 0; i < accounts.size(); i++) {
@@ -189,7 +190,6 @@ public class MainActivity extends Activity {
                 break;
             }
         }
-        ignoreSpinner = true;
         accountSpinner.setSelection(pos, false);
         currentAccountId = accounts.get(pos).id;
         prefs.edit().putLong("last_account", currentAccountId).apply();
@@ -475,7 +475,7 @@ public class MainActivity extends Activity {
             }
             PrintDocumentInfo info = new PrintDocumentInfo.Builder(file.getName())
                     .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                    .setPageCount(1)
                     .build();
             callback.onLayoutFinished(info, true);
         }

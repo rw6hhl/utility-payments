@@ -146,7 +146,7 @@ public final class GitHubUpdater {
         }
         if (bestVersion.length() == 0) {
             result.ok = false;
-            result.message = "В папке apk/ репозитория пока нет файлов вида V0.12.apk";
+            result.message = "В папке apk/ репозитория пока нет файлов вида V0.13.apk";
             return result;
         }
         result.ok = true;

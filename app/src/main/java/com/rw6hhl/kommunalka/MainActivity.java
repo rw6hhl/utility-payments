@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private boolean ignorePeriodSpinner = false;
     private String currentPeriod = CalcEngine.periodNow();
     private static final int MIN_YEAR = 2000;
+    private static final int MAX_YEAR = 3000;
     private static final String[] MONTH_NAMES = {
             "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
             "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
@@ -142,7 +143,7 @@ public class MainActivity extends Activity {
         root.addView(accountSpinner);
         root.addView(Ui.spacer(this, 10));
 
-        root.addView(Ui.text(this, "Месяц и год показаний (с 2000 года):", 21, true, Color.parseColor("#17202A")));
+        root.addView(Ui.text(this, "Месяц и год показаний (2000–3000):", 21, true, Color.parseColor("#17202A")));
         LinearLayout periodRow = new LinearLayout(this);
         periodRow.setOrientation(LinearLayout.HORIZONTAL);
         periodMonthSpinner = new Spinner(this);
@@ -266,7 +267,7 @@ public class MainActivity extends Activity {
         }
         currentPeriod = now;
         List<String> years = new ArrayList<String>();
-        for (int y = nowYear; y >= MIN_YEAR; y--) years.add(String.valueOf(y));
+        for (int y = MAX_YEAR; y >= MIN_YEAR; y--) years.add(String.valueOf(y));
 
         final AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
             @Override
@@ -287,8 +288,11 @@ public class MainActivity extends Activity {
 
         ignorePeriodSpinner = true;
         periodYearSpinner.setAdapter(Ui.spinnerAdapter(this, years));
-        periodYearSpinner.setSelection(0, false);
-        periodMonthSpinner.setAdapter(Ui.spinnerAdapter(this, buildMonthList(nowYear, nowMonth)));
+        int yearPos = MAX_YEAR - nowYear;
+        if (yearPos < 0) yearPos = 0;
+        if (yearPos >= years.size()) yearPos = years.size() - 1;
+        periodYearSpinner.setSelection(yearPos, false);
+        periodMonthSpinner.setAdapter(Ui.spinnerAdapter(this, buildMonthList(nowYear, 12)));
         periodMonthSpinner.setSelection(nowMonth - 1, false);
         periodYearSpinner.setOnItemSelectedListener(listener);
         periodMonthSpinner.setOnItemSelectedListener(listener);
@@ -297,29 +301,12 @@ public class MainActivity extends Activity {
 
     private List<String> buildMonthList(int year, int currentMonth) {
         List<String> months = new ArrayList<String>();
-        int nowYear = 2026;
-        try {
-            nowYear = Integer.parseInt(CalcEngine.periodNow().split("-")[0]);
-        } catch (Exception ignored) {
-        }
-        int max = year == nowYear ? Math.min(12, Math.max(1, currentMonth)) : 12;
-        for (int i = 0; i < max; i++) months.add(MONTH_NAMES[i]);
+        for (int i = 0; i < 12; i++) months.add(MONTH_NAMES[i]);
         return months;
     }
 
     private void updateMonthOptions(int year, int desiredMonth) {
-        String now = CalcEngine.periodNow();
-        int nowYear = 2026;
-        int nowMonth = 12;
-        try {
-            String[] parts = now.split("-");
-            nowYear = Integer.parseInt(parts[0]);
-            nowMonth = Integer.parseInt(parts[1]);
-        } catch (Exception ignored) {
-        }
-        int max = year == nowYear ? Math.min(12, Math.max(1, nowMonth)) : 12;
-        List<String> months = new ArrayList<String>();
-        for (int i = 0; i < max; i++) months.add(MONTH_NAMES[i]);
+        List<String> months = buildMonthList(year, desiredMonth);
         boolean oldIgnore = ignorePeriodSpinner;
         ignorePeriodSpinner = true;
         periodMonthSpinner.setAdapter(Ui.spinnerAdapter(this, months));

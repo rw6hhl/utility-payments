@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>«Коммуналка» для Android: показания, расчёт и квитанция — PMR Radio+</title>
+<meta name="description" content="Обзор приложения «Коммуналка» для Android: крупная таблица показаний, расчёт за месяц и год, PDF-квитанция и печать, отправка показаний поставщикам, обновление с GitHub.">
+<link rel="icon" href="https://radio.bee-network.ru/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Golos Text";font-weight:400 600;font-display:swap;src:url(https://radio.bee-network.ru/fonts/golos-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-weight:400 600;font-display:swap;src:url(https://radio.bee-network.ru/fonts/golos-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212}
+@font-face{font-family:"Tektur";font-weight:500 800;font-display:swap;src:url(https://radio.bee-network.ru/fonts/tektur-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Tektur";font-weight:500 800;font-display:swap;src:url(https://radio.bee-network.ru/fonts/tektur-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212}
+@font-face{font-family:"Share Tech Mono";font-weight:400;font-display:swap;src:url(https://radio.bee-network.ru/fonts/sharetechmono-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+
+:root{color-scheme:light;
+  --bg:#dce0e3;--bg2:#cdd3d7;--panel:#eceff0;--line:#aab3b9;--ink:#1b232a;--dim:#46535d;--accent:#7d4700;
+  --btn:#1b232a;--btn-ink:#f4f5f5;--bezel:#3a434b;--live:#07663f;--talk:#b32012;--wire:#8b969e}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#14110d;--bg2:#1b1610;--panel:#1f1a13;--line:#3b3225;--ink:#eadfc8;--dim:#b3a588;--accent:#ffb23e;
+  --btn:#ffb23e;--btn-ink:#1c1305;--bezel:#0b0906;--live:#7dff8a;--talk:#ff7a66;--wire:#8a6a34}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;
+  --bg:#14110d;--bg2:#1b1610;--panel:#1f1a13;--line:#3b3225;--ink:#eadfc8;--dim:#b3a588;--accent:#ffb23e;
+  --btn:#ffb23e;--btn-ink:#1c1305;--bezel:#0b0906;--live:#7dff8a;--talk:#ff7a66;--wire:#8a6a34}}
+
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{font:17px/1.6 "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow-wrap:break-word}
+a[href^="mailto:"],.nb{white-space:nowrap}
+a{color:var(--accent);text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+h1,h2,h3,.brand{font-family:Tektur,sans-serif;text-wrap:balance}
+h2{font-weight:700;font-size:clamp(28px,4.2vw,44px);line-height:1.12;margin-bottom:20px}
+h3{font-weight:700;font-size:22px;line-height:1.25}
+.small{font-size:15px;color:var(--dim);line-height:1.5}
+.text{max-width:62ch}.text+.text{margin-top:14px}
+.skip{position:absolute;left:-999px;top:8px;z-index:20;background:var(--btn);color:var(--btn-ink);padding:10px 16px;border-radius:8px}
+.skip:focus{left:16px}
+
+.top,main,footer{max-width:1160px;margin:0 auto;padding-inline:24px}
+.top{display:flex;align-items:center;gap:10px;min-height:64px}
+.brand{display:flex;align-items:center;min-height:44px;font-weight:800;font-size:22px;color:var(--ink);text-decoration:none;margin-right:auto;white-space:nowrap}
+.theme{font:600 15px/1.2 "Golos Text",system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:8px;min-height:44px;padding:0 12px;display:flex;align-items:center;text-decoration:none;cursor:pointer;white-space:nowrap}
+.theme{color:var(--dim)}
+.techkey{display:flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--accent);border-radius:10px;color:var(--accent);font-weight:600;font-size:16px;line-height:1.2;text-decoration:none;white-space:nowrap}
+.techkey:hover{background:var(--panel)}
+.techkey .short{display:none}
+.theme:hover{background:var(--panel)}
+
+.menu{position:sticky;top:0;z-index:10;max-width:1160px;margin:0 auto;display:flex;border:6px solid var(--bezel);border-radius:12px;background:var(--bezel);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.mapkey{flex:none;display:flex;align-items:center;margin-left:6px;padding:0 16px;border-radius:6px;background:linear-gradient(#4b5560,#272e36);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;font-weight:600;font-size:16px;line-height:1.15;text-decoration:none}
+.mapkey:hover{background:linear-gradient(#5a6570,#333b44)}
+.mapkey:focus-visible{outline-color:#fbbf24;outline-offset:-4px}
+.dial{flex:1;min-width:0;border-radius:6px;background:linear-gradient(#ffe0a1,#f2ab42);box-shadow:inset 0 0 26px rgba(120,60,0,.45);overflow-x:auto;scrollbar-width:none;animation:warm .9s ease-out both}
+.dial::-webkit-scrollbar{display:none}
+.scale{position:relative;display:flex;justify-content:space-between;min-width:max-content;padding:0 10px;color:#2a1a00;
+  background:repeating-linear-gradient(90deg,#2a1a00 0 1px,transparent 1px 13px) 0 0/100% 7px no-repeat,repeating-linear-gradient(90deg,#2a1a00 0 1.5px,transparent 1.5px 65px) 0 0/100% 13px no-repeat}
+.scale a{font:600 16px/1 "Golos Text",system-ui,sans-serif;color:#2a1a00;text-decoration:none;padding:23px 10px 11px;white-space:nowrap;position:relative}
+.scale a:hover{text-decoration:underline}
+.scale a:focus-visible{outline:3px solid #2a1a00;outline-offset:-4px}
+.needle{position:absolute;top:0;bottom:0;left:0;width:3px;margin-left:-1.5px;background:#c2180b;box-shadow:0 0 7px rgba(194,24,11,.75);display:none;pointer-events:none;z-index:1}
+.js .needle{display:block}
+@keyframes warm{from{filter:brightness(.25) saturate(.5)}}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:64px;align-items:center;padding:56px 0 64px}
+h1{font-weight:800;font-size:clamp(42px,7.2vw,86px);line-height:1.02;letter-spacing:-.01em}
+.lead{font-size:clamp(18px,2vw,21px);line-height:1.55;max-width:46ch;margin:26px 0 30px}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:10px 22px;border:2px solid var(--accent);border-radius:10px;font-weight:600;line-height:1.25;color:var(--accent);text-decoration:none}
+.btn:hover{background:var(--panel)}
+.btn.main{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.btn.main:hover{filter:brightness(1.14)}
+
+section{padding:68px 0}
+section+section:not(#project){border-top:1px solid var(--line)}
+
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:0 64px}
+.spec>div{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--line);align-items:baseline}
+.spec dt{font:700 24px/1.2 Tektur,sans-serif;color:var(--accent)}
+.spec dd b{font-weight:600}
+
+.steps{padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+.steps li{counter-increment:s;position:relative;padding-left:42px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:.05em;font:700 22px/1.2 Tektur,sans-serif;color:var(--accent)}
+
+.notes{padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:20px 64px;margin-bottom:32px}
+.notes b{font-weight:600}
+
+footer{display:grid;grid-template-columns:1fr auto;gap:36px 64px;padding-block:60px 48px}
+footer h2{margin-bottom:14px}
+.mail{font:700 clamp(21px,4vw,34px)/1.3 Tektur,sans-serif;margin-top:10px}
+.foot{list-style:none;padding:0;justify-self:end}
+.foot a{display:inline-block;padding:7px 0}
+.bye{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;color:var(--dim)}
+.bye b{font:800 30px Tektur,sans-serif;color:var(--accent)}
+
+/* Технический раздел: дополняет home.css. */
+.tech .hero{grid-template-columns:minmax(0,1fr) 340px;gap:56px;padding:52px 0 48px}
+.tech .hero.plain{grid-template-columns:minmax(0,1fr)}
+.tech .hero.index{grid-template-columns:minmax(0,1fr) 372px;gap:64px;padding:56px 0 64px}
+.tech h1{font-size:clamp(32px,5vw,60px);line-height:1.06}
+.tech h2{font-size:clamp(26px,3.6vw,40px);margin-bottom:18px}
+.tech h3{font-size:21px;margin:34px 0 10px}
+.tech .lead{max-width:56ch;margin:22px 0 18px}
+.tech section{padding:56px 0}
+.kicker{font:15px/1.3 "Golos Text",system-ui,sans-serif;font-weight:600;color:var(--accent);margin-bottom:14px}
+.meta{font-size:15px;color:var(--dim);line-height:1.6}
+.meta b{font-weight:600;color:var(--ink)}
+button.btn{font:600 16px/1.25 "Golos Text",system-ui,sans-serif;background:none;cursor:pointer}
+
+.prose{max-width:74ch}
+.prose p+p,.prose p+ul,.prose ul+p,.prose pre+p{margin-top:14px}
+.prose ul{padding-left:1.25em}
+.prose li+li{margin-top:8px}
+.tech strong{font-weight:600}
+.tech code{font:500 .87em/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.tech pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;overflow-x:auto;font:14px/1.65 ui-monospace,"Cascadia Mono",Consolas,monospace;margin:14px 0;max-width:100%}
+.tech pre code{font:inherit;background:none;border:0;padding:0;white-space:pre;overflow-wrap:normal}
+.tech .steps{margin-top:20px;max-width:78ch;grid-template-columns:minmax(0,1fr)}
+.tech .steps li{min-width:0}
+.tech .steps pre{margin:10px 0 4px}
+
+.table-wrap{overflow-x:auto;margin-top:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tech table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5}
+.tech th,.tech td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid var(--line)}
+.tech th{font:600 14px/1.3 "Golos Text",system-ui,sans-serif;color:var(--dim);background:var(--bg2)}
+.tech tr:last-child td{border-bottom:0}
+.tech td b{font-weight:600}
+
+.box{border:1px solid var(--line);border-left:5px solid var(--accent);background:var(--panel);border-radius:12px;padding:14px 18px;margin:22px 0;max-width:80ch}
+.box.stop{border-left-color:var(--talk)}
+.box b{font-weight:600}
+.box p+p{margin-top:8px}
+
+@media(max-width:1120px){.scale a{padding-inline:7px;font-size:15px}.mapkey{padding:0 12px;font-size:15px}}
+@media(max-width:1000px){
+  .tech .hero,.tech .hero.index{grid-template-columns:minmax(0,1fr);gap:36px;padding:40px 0}
+  .spec{gap:0 36px}.spec>div{grid-template-columns:1fr;gap:6px;align-content:start}
+}
+@media(max-width:760px){
+  body{font-size:16px}
+  .top,main,footer{padding-inline:18px}
+  .top{min-height:58px;gap:2px}
+  .brand{font-size:20px}
+  .theme{padding:0 9px;font-size:14px}
+  .techkey{padding:0 12px;font-size:15px}.techkey .wide{display:none}.techkey .short{display:inline}
+  .menu{border-width:5px 0;border-radius:0}.dial{border-radius:0}
+  .mapkey{padding:0 13px;margin:0 5px;font-size:15px;max-width:92px;text-align:center}
+  .scale a{padding:22px 16px 12px;font-size:16px}
+  html{scroll-padding-top:76px}
+  section{padding:56px 0}
+  .hero{padding:36px 0 48px;gap:40px}
+  .lead{margin:20px 0 24px}
+  .btn{width:100%;justify-content:center;text-align:center}
+  .spec{grid-template-columns:1fr}
+  .spec>div{grid-template-columns:1fr;gap:6px;padding:16px 0}
+  .spec dt{font-size:22px}
+  .notes{grid-template-columns:1fr}
+  footer{grid-template-columns:1fr;padding-block:56px 40px}
+  .foot a{padding:10px 0}
+  .tech section{padding:44px 0}
+  .tech pre{padding:12px 14px;font-size:13.5px}
+  .tech th,.tech td{padding:10px 12px}
+  .tech thead{display:none}
+  .tech tr,.tech td{display:block;border:0}
+  .tech tr{padding:10px 0;border-bottom:1px solid var(--line)}
+  .tech tr:last-child{border-bottom:0}
+  .tech td{padding:2px 14px}
+  .tech td:first-child{font-weight:600}
+}
+@media(max-width:360px){.brand{font-size:17px}.theme{padding:0 6px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+@media print{
+  @page{margin:14mm}
+  :root,:root[data-theme=dark],:root:not([data-theme]){color-scheme:light;--bg:#fff;--bg2:#eee;--panel:#fff;--line:#999;--ink:#000;--dim:#333;--accent:#000;--bezel:#666;--talk:#000;--wire:#666}
+  body.tech{font-size:11pt;background:#fff}
+  .top,.menu,.no-print,.skip{display:none!important}
+  .tech .hero{display:block;padding:0 0 12px}
+  .tech h1{font-size:24pt}.tech h2{font-size:16pt}.tech h3{font-size:13pt;margin-top:16px}
+  .tech section{padding:14px 0}
+  .tech pre code{white-space:pre-wrap}
+  .box,tr,.steps li{break-inside:avoid}
+  h2,h3{break-after:avoid}
+}
+</style>
+</head>
+<body class="tech">
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="top">
+  <a class="brand" href="https://radio.bee-network.ru/">PMR Radio+</a>
+  <a class="theme" href="https://radio.bee-network.ru/tech">Все статьи</a>
+  <button class="theme" id="theme" type="button" hidden>Тема: авто</button>
+</header>
+
+<nav class="menu" aria-label="Содержание статьи">
+  <div class="dial" id="dial">
+    <div class="scale" id="scale">
+      <a href="#what">Что это</a>
+      <a href="#features">Что умеет</a>
+      <a href="#start">Первый запуск</a>
+      <a href="#month">Каждый месяц</a>
+      <a href="#receipt">Квитанция</a>
+      <a href="#send">Отправка</a>
+      <a href="#update">Обновление</a>
+      <a href="#install">Установка</a>
+      <a href="#notes">О чём знать</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+
+<div class="hero plain">
+  <div>
+    <h1>«Коммуналка» для Android: показания, расчёт и квитанция</h1>
+    <p class="lead">Вводим показания счётчиков, считаем расход за месяц и год, печатаем квитанцию и отправляем показания поставщикам. Крупные карточки, большой шрифт и три большие кнопки — чтобы было удобно пожилым.</p>
+    <p class="meta">Автор — <b>Владимир Брыков, RW6HHL</b>. Приложение «Коммуналка» <b>V0.13</b>. Android 4.4 и новее. Обновлено 27 декабря 2026</p>
+    <p class="go no-print">
+      <a class="btn main" href="#install">Скачать APK</a>
+      <a class="btn" href="https://github.com/rw6hhl/utility-payments">Открыть на GitHub</a>
+      <button class="btn" type="button" data-print hidden>Распечатать</button>
+    </p>
+  </div>
+</div>
+
+<section id="what">
+  <h2>Что это</h2>
+  <div class="prose">
+    <p>«Коммуналка» — приложение для телефона или планшета с Android. Оно помогает вести показания счётчиков по нескольким лицевым счетам: электричество, холодная вода, газ и ТКО (вывоз мусора).</p>
+    <p>В приложении нет заранее введённых личных данных: ни ФИО, ни адреса, ни номеров лицевых счетов, ни показаний. Всё, что вы впишете, хранится на устройстве.</p>
+    <p>Автор программы — Владимир Брыков, RW6HHL. Исходный код и готовые сборки лежат в репозитории <a href="https://github.com/rw6hhl/utility-payments">github.com/rw6hhl/utility-payments</a>. Собирается APK через GitHub Actions.</p>
+  </div>
+  <div class="box stop">
+    <p><b>Приложение не оплачивает квитанции.</b> Оно считает расход и сумму, печатает квитанцию и передаёт показания на сайты поставщиков. Синхронизация показаний и начислений с сайтов, скачивание официальных квитанций и автоматическая отправка по расписанию остаются в Windows-версии V0.4.</p>
+  </div>
+</section>
+
+<section id="features">
+  <h2>Что умеет</h2>
+  <dl class="spec">
+    <div><dt>Крупно</dt><dd><b>Строка-карточка на каждую услугу.</b> Название компании, лицевой счёт, тариф, предыдущее и текущее показание — большим шрифтом. Поле ввода высотой 66 dp, три кнопки во всю ширину экрана.</dd></div>
+    <div><dt>Месяц и год</dt><dd><b>Любой месяц начиная с 2000 года.</b> Видно предыдущее и сохранённое показание за выбранный месяц, расход и стоимость. Квитанция и печать — тоже за выбранный месяц.</dd></div>
+    <div><dt>Счета</dt><dd><b>До 10 лицевых счетов.</b> У каждого счёта свой набор услуг, тарифов и паролей. Счета переключаются большим списком наверху экрана.</dd></div>
+    <div><dt>Итоги</dt><dd><b>Расчёт за месяц и за год.</b> Под карточками — «ИТОГО за месяц», расшифровка по услугам и «За год».</dd></div>
+    <div><dt>PDF</dt><dd><b>Квитанция сохраняется в PDF.</b> Её можно напечатать через системную службу печати Android, открыть или отправить в почту и мессенджер.</dd></div>
+    <div><dt>Отправка</dt><dd><b>Показания уходят поставщикам.</b> Электроэнергия — через API личного кабинета, вода и газ — в открытом окне сайта поставщика. ТКО передавать не нужно: начисление идёт по числу проживающих.</dd></div>
+    <div><dt>Пароли</dt><dd><b>Хранятся зашифрованными.</b> AES/CBC, ключ привязан к Android ID устройства. На экране пароли скрыты, пока не отмечен флажок «Показывать пароли на экране».</dd></div>
+    <div><dt>Обновление</dt><dd><b>Проверка прямо из приложения.</b> Кнопка «Проверить обновление» находит новую версию в папке apk/ на GitHub, скачивает её и запускает установщик.</dd></div>
+  </dl>
+</section>
+
+<section id="delivery">
+  <h2>Куда уходят показания</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Услуга</th><th>Куда</th><th>Как</th></tr></thead>
+      <tbody>
+        <tr><td>Электроэнергия</td><td>lk.ske.ru</td><td>через API кабинета: вход по лицевому счёту или логину и паролю, затем передача текущего показания</td></tr>
+        <tr><td>Холодная вода</td><td>lk.skvk.ru</td><td>автоматически в окне сайта: филиал «ПТП Минераловодское», вход, открытие формы передачи показаний, подстановка значения и нажатие кнопки отправки. Результат подтверждается текстом сайта</td></tr>
+        <tr><td>Газ</td><td>lk.regiongaz.ru</td><td>автоматически в окне сайта: вход, форма «Передать показания», подстановка значения и отправка. Код из СМС вводится прямо на странице сайта</td></tr>
+        <tr><td>ТКО</td><td>—</td><td>передавать не нужно: начисление по количеству проживающих. Вместо показания в настройках указывается число человек</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="start">
+  <h2>Первый запуск</h2>
+  <div class="prose">
+    <p>При первом запуске приложение сразу открывает раздел «Настройки» — чтобы вы сразу заполнили свои данные.</p>
+  </div>
+  <ol class="steps">
+    <li>Выберите счёт. Сначала в списке один пустой счёт — «Основной счёт» с четырьмя услугами: электричество, вода, газ, ТКО.</li>
+    <li>Впишите название счёта, ФИО плательщика, адрес, город и e-mail. Все эти поля необязательны — заполняйте по желанию.</li>
+    <li>Для каждой услуги укажите компанию, номер лицевого счёта, единицу измерения, тариф и предыдущее показание. Для ТКО вместо показания — количество человек. Если нужно отправлять показания поставщику, впишите логин личного кабинета и пароль. Номер агрегатора и номер диспетчера службы тоже можно указать.</li>
+    <li>Нажмите «Применить установки» — приложение сохранит изменения, вернётся на главный экран и пересчитает суммы. Кнопка «Сохранить установки» сохраняет изменения, оставаясь в настройках.</li>
+  </ol>
+  <div class="box">
+    <p><b>Если обновляетесь с V0.6.</b> При обновлении с V0.6 все прежние записи (счета, услуги, показания) удаляются.</p>
+  </div>
+</section>
+
+<section id="month">
+  <h2>Каждый месяц</h2>
+  <div class="prose">
+    <p>Вверху главного экрана — крупный заголовок «Коммуналка», выбор лицевого счёта и два списка: месяц и год (от текущего года до 2000). В шапке главного экрана указаны версия и автор: «Брыков Владимир RW6HHL».</p>
+  </div>
+  <ol class="steps">
+    <li>Выберите месяц и год.</li>
+    <li>В каждой карточке видно предыдущее показание. Впишите в большое поле текущее.</li>
+    <li>Нажмите зелёную кнопку «Сохранить и рассчитать». Показание сохранится за выбранный месяц, а приложение посчитает расход и сумму: расход × тариф.</li>
+    <li>В блоке итогов смотрите «ИТОГО за месяц», расшифровку по услугам и «За год».</li>
+  </ol>
+  <div class="box">
+    <p><b>Прошлые месяцы.</b> Для прошлых месяцев дата показания записывается как первое число выбранного месяца. Отправка на сайты поставщиков доступна только для текущего месяца.</p>
+  </div>
+</section>
+
+<section id="receipt">
+  <h2>Квитанция и печать</h2>
+  <div class="prose">
+    <p>Синяя кнопка «Квитанция и печать» сохраняет PDF-файл в папку receipts внутри приложения за выбранный месяц и год. Затем открывается окно с тремя действиями:</p>
+  </div>
+  <ul class="notes" style="grid-template-columns:1fr;gap:14px">
+    <li><b>Печать.</b> Вызывает системную службу печати Android (PrintManager, API 19 и выше). В окне печати выбирается сетевой принтер — если в Android установлен плагин печати для этого принтера (Mopria или сервис производителя).</li>
+    <li><b>Открыть PDF.</b> Документ открывается просмотрщиком на телефоне.</li>
+    <li><b>Отправить.</b> PDF уходит через почту, мессенджер или другой установленный сервис.</li>
+  </ul>
+  <div class="box">
+    <p>Если принтер не поддерживается системной печатью Android, откройте или отправьте PDF и напечатайте его из другого приложения.</p>
+  </div>
+</section>
+
+<section id="send">
+  <h2>Отправка показаний поставщику</h2>
+  <div class="prose">
+    <p>На главном экране есть кнопка «Отправить показания поставщику». Она сохраняет введённые показания и отправляет их на сайты поставщиков.</p>
+  </div>
+  <ol class="steps">
+    <li>В «Настройках» для каждого поставщика укажите лицевой счёт (или логин личного кабинета в поле «Логин личного кабинета»), пароль кабинета, номер агрегатора и номер диспетчера службы.</li>
+    <li>На главном экране выберите текущий месяц и впишите текущие показания. Нажмите «Отправить показания поставщику».</li>
+    <li>Электроэнергия уходит через API кабинета lk.ske.ru. Вода и газ — в открытом окне сайта: приложение само входит, открывает форму, подставляет значение и нажимает кнопку отправки.</li>
+    <li>Если сайт запросит код из СМС (это бывает у газа), введите его прямо на странице сайта в том же окне.</li>
+    <li>Дождитесь итога: после завершения отправки приложение покажет сообщение по каждому поставщику. Результат по воде подтверждается текстом сайта.</li>
+  </ol>
+  <div class="box stop">
+    <p><b>Если сайт изменил вёрстку.</b> Автоматизация в WebView зависит от сайтов поставщиков. Окно сайта остаётся открытым: завершите отправку вручную и нажмите «Готово».</p>
+  </div>
+  <div class="prose">
+    <p>Для отправки нужен интернет. На Android 4.4 и новее используется системный WebView. Для ТКО отправка не нужна.</p>
+  </div>
+</section>
+
+<section id="update">
+  <h2>Обновление программы</h2>
+  <div class="prose">
+    <p>Внизу главного экрана есть блок «Обновление программы» с кнопкой «Проверить обновление». Приложение связывается с папкой apk/ репозитория на GitHub и ищет файлы вида V0.13.apk.</p>
+  </div>
+  <ol class="steps">
+    <li>Нажмите «Проверить обновление». Если на GitHub лежит более новая версия, приложение покажет её номер и предложит скачать и установить. Если установлена последняя версия, оно сообщит об этом.</li>
+    <li>Скачанный APK сохраняется в общую папку телефона «Загрузки/Kommunalka/V0.13.apk» — она видна в файловом менеджере. Затем открывается системный установщик Android именно из этого файла.</li>
+    <li>На Android 8.0 и новее при первом обновлении разрешите установку из этого приложения: «Разрешите установку» → включить переключатель. После возвращения установка продолжится автоматически.</li>
+  </ol>
+
+  <h3>Подпись и данные</h3>
+  <div class="prose">
+    <p>С V0.8 все сборки подписываются одним постоянным ключом. Поэтому новая версия ставится поверх старой без удаления, а данные сохраняются. Перед установкой приложение проверяет подпись скачанного APK.</p>
+    <p>Если подпись не совпала, приложение сохраняет резервную копию данных в «Загрузки/Kommunalka/kommunalka-backup.json», копирует APK в «Загрузки/Kommunalka/V0.13.apk» и предлагает удалить старую версию. После установки и первого запуска данные восстановятся из копии автоматически.</p>
+    <p>Сохранить и восстановить копию можно и вручную — в «Настройках» кнопками «Сохранить копию данных» и «Восстановить из копии».</p>
+  </div>
+  <div class="box">
+    <p><b>Переход со старой версии V0.7 и раньше.</b> Она подписана временным ключом GitHub Actions и сама обновиться не может. В папке tools на компьютере есть скрипт save-old-and-install.bat: через USB (с включённой отладкой по USB) он сохраняет старую базу kommunalka.db, удаляет старую версию, ставит новую и кладёт базу в «Загрузки/Kommunalka/kommunalka-old.db» — при первом запуске данные импортируются автоматически. Старые пароли кабинетов на Android 8+ могут не расшифроваться — их нужно ввести заново.</p>
+    <p>Если компьютера и ADB нет, старую версию удаляют вручную и ставят APK из «Загрузки/Kommunalka», после чего вводят настройки заново. Старую базу можно импортировать через «Настройки» → «Импортировать старую базу (.db)».</p>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Установка на телефон или планшет</h2>
+  <ol class="steps">
+    <li>Откройте папку apk/ репозитория и скачайте файл с нужной версией, например V0.13.apk. Свежую сборку также можно взять из артефактов GitHub Actions (workflow «Build APK»).</li>
+    <li>Разрешите установку из неизвестных источников. На Android 4.4 это «Безопасность → Неизвестные источники».</li>
+    <li>Установите и откройте «Коммуналку».</li>
+  </ol>
+  <p class="go no-print">
+    <a class="btn main" href="https://github.com/rw6hhl/utility-payments/tree/main/apk">Скачать APK</a>
+    <a class="btn" href="https://github.com/rw6hhl/utility-payments">Репозиторий на GitHub</a>
+  </p>
+
+  <h3>Если собираете сами</h3>
+  <div class="prose">
+    <p>Локальная сборка — при наличии Android SDK и JDK 17:</p>
+    <pre><code>gradlew.bat assembleRelease</code></pre>
+    <p>APK появится в app/build/outputs/apk/release/app-release.apk. Он подписан постоянным ключом, если рядом лежит файл keystore.properties (в репозиторий он не коммитится) с путём к signing/kommunalka-release.jks и паролями. Без ключа собирается неподписанный release APK.</p>
+    <p>На GitHub workflow «Build APK» запускается при push в main или master, а также вручную. Он собирает app-release.apk, подписывает постоянным ключом (ключ декодируется из секретов репозитория), публикует артефакт и копирует APK в apk/V&lt;версия&gt;.apk; имя последней версии — в apk/latest.txt.</p>
+  </div>
+</section>
+
+<section id="notes">
+  <h2>О чём знать заранее</h2>
+  <ul class="notes">
+    <li><b>Приложение не принимает оплату.</b> Это калькулятор, печать квитанций и передача показаний. Официальные квитанции и синхронизация с сайтами — в Windows-версии V0.4.</li>
+    <li><b>Отправка — только за текущий месяц.</b> За прошлые месяцы показания можно ввести, сохранить и распечатать, но не отправить.</li>
+    <li><b>Автоматизация зависит от сайтов поставщиков.</b> Если сайт изменит вёрстку, окно остаётся открытым — отправку можно завершить вручную.</li>
+    <li><b>Пароли привязаны к устройству.</b> Они хранятся зашифрованными (AES/CBC), ключ привязан к Android ID. В открытом виде пароли не сохраняются.</li>
+    <li><b>Записей заранее нет.</b> Приложение не содержит личных данных: счета, показания и пароли вы вводите сами.</li>
+    <li><b>Интернет нужен не для всего.</b> Без сети работают ввод показаний, расчёт и печать. Сеть нужна для отправки показаний и проверки обновлений.</li>
+  </ul>
+</section>
+</main>
+
+<footer id="contacts">
+  <ul class="foot">
+    <li><a href="https://github.com/rw6hhl/utility-payments">Приложение на GitHub</a></li>
+    <li><a href="https://github.com/rw6hhl/utility-payments/tree/main/apk">APK-файлы</a></li>
+    <li><a href="https://radio.bee-network.ru/tech">Технический раздел</a></li>
+    <li><a href="https://radio.bee-network.ru/rules">Правила сети</a></li>
+    <li><a href="https://radio.bee-network.ru/map">Карта линков</a></li>
+  </ul>
+  <p class="bye"><b>73!</b> <span>© R6LAT</span></p>
+</footer>
+<script>
+(function(){
+  var b=document.getElementById('theme');
+  if(b){
+    b.hidden=false;
+    var t=null; try{t=localStorage.getItem('theme');}catch(e){}
+    if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}
+    function lbl(){var c=document.documentElement.dataset.theme;b.textContent=c==='dark'?'Тема: ночь':c==='light'?'Тема: день':'Тема: авто';}
+    lbl();
+    b.addEventListener('click',function(){
+      var c=document.documentElement.dataset.theme;
+      var n=c==='dark'?'light':(c==='light'?'': 'dark');
+      if(n){document.documentElement.dataset.theme=n;try{localStorage.setItem('theme',n);}catch(e){}}
+      else{delete document.documentElement.dataset.theme;try{localStorage.removeItem('theme');}catch(e){}}
+      lbl();
+    });
+  }
+  var p=document.querySelectorAll('[data-print]');
+  for(var i=0;i<p.length;i++){p[i].hidden=false;p[i].addEventListener('click',function(){window.print();});}
+})();
+</script>
+</body>
+</html>

@@ -58,10 +58,12 @@ public final class CalcEngine {
         }
     }
 
+    public static final String NBSP = "\u00A0";
+
     public static String formatMoney(double value) {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.US);
         DecimalFormat format = new DecimalFormat("#,##0.00", symbols);
-        return format.format(value).replace(",", " ").replace(".", ",");
+        return format.format(value).replace(",", NBSP).replace(".", ",");
     }
 
     public static String formatNumber(double value) {

@@ -422,7 +422,7 @@ public class MainActivity extends Activity {
             }
             String accNumber = row.service.accountNumber.length() > 0 ? row.service.accountNumber : "не указан";
             String accLine = "Лицевой счёт: " + accNumber
-                    + "   •   Тариф: " + CalcEngine.formatMoney(row.service.tariff) + " ₽/" + row.service.unit;
+                    + "   •   Тариф: " + CalcEngine.formatMoney(row.service.tariff) + CalcEngine.NBSP + "₽/" + row.service.unit;
             card.addView(Ui.text(this, accLine, 19, false, Color.parseColor("#4D5D6C")));
             if (row.service.dispatcherPhone.length() > 0) {
                 card.addView(Ui.text(this, "Диспетчер службы: " + row.service.dispatcherPhone, 19, true, Color.parseColor("#17365D")));
@@ -459,8 +459,8 @@ public class MainActivity extends Activity {
 
                 if (row.consumption != null && row.cost != null) {
                     String calc = "Расход: " + CalcEngine.formatNumber(row.consumption) + " " + row.service.unit
-                            + " × " + CalcEngine.formatMoney(row.service.tariff) + " ₽ = "
-                            + CalcEngine.formatMoney(row.cost) + " ₽";
+                            + " × " + CalcEngine.formatMoney(row.service.tariff) + CalcEngine.NBSP + "₽ = "
+                            + CalcEngine.formatMoney(row.cost) + CalcEngine.NBSP + "₽";
                     card.addView(Ui.spacer(this, 4));
                     card.addView(Ui.text(this, calc, 19, false, Color.parseColor("#17202A")));
                 }
@@ -472,7 +472,8 @@ public class MainActivity extends Activity {
                 String qty = CalcEngine.formatNumber(row.chargeQuantity) + " " + row.service.unit;
                 String amount = CalcEngine.formatMoney(row.cost == null ? 0 : row.cost);
                 card.addView(Ui.text(this, "Без счётчика: " + qty + " × "
-                        + CalcEngine.formatMoney(row.service.tariff) + " ₽ = " + amount + " ₽", 21, true, Color.parseColor("#17202A")));
+                        + CalcEngine.formatMoney(row.service.tariff) + CalcEngine.NBSP + "₽ = "
+                        + amount + CalcEngine.NBSP + "₽", 21, true, Color.parseColor("#17202A")));
                 card.addView(Ui.spacer(this, 4));
                 card.addView(Ui.text(this, "Начисление ТКО за месяц", 18, false, Color.parseColor("#4D5D6C")));
             }
@@ -484,15 +485,16 @@ public class MainActivity extends Activity {
 
         StringBuilder sb = new StringBuilder();
         sb.append("ИТОГО за ").append(CalcEngine.periodTitle(period)).append(": ")
-                .append(CalcEngine.formatMoney(summary.periodTotal)).append(" ₽\n");
+                .append(CalcEngine.formatMoney(summary.periodTotal)).append(CalcEngine.NBSP).append("₽\n");
         for (CalcEngine.Row row : summary.rows) {
             if (row.cost != null) {
-                sb.append("• ").append(row.label).append(": ").append(CalcEngine.formatMoney(row.cost)).append(" ₽\n");
+                String money = CalcEngine.formatMoney(row.cost) + CalcEngine.NBSP + "₽";
+                sb.append("• ").append(row.label).append(": ").append(money).append("\n");
             } else if (!row.isCharge) {
                 sb.append("• ").append(row.label).append(": нет текущего показания\n");
             }
         }
-        sb.append("\nЗа ").append(summary.year).append(" год: ").append(CalcEngine.formatMoney(summary.yearTotal)).append(" ₽");
+        sb.append("\nЗа ").append(summary.year).append(" год: ").append(CalcEngine.formatMoney(summary.yearTotal)).append(CalcEngine.NBSP).append("₽");
         summaryView.setText(sb.toString());
     }
 

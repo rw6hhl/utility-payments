@@ -108,9 +108,15 @@ public final class CalcEngine {
             r.isCharge = "charge".equals(s.serviceType);
             if (r.isCharge) {
                 Reading charge = db.getReading(accountId, s.key, period);
-                double amount = (charge != null && "charge".equals(charge.kind))
-                        ? charge.value
-                        : round2(s.quantity * s.tariff);
+                double calculated = round2(s.quantity * s.tariff);
+                double amount = calculated;
+                if (charge != null && "charge".equals(charge.kind)) {
+                    // Сохранённое нулевое начисление могло остаться от периода, когда тариф или
+                    // количество проживающих ещё не были заполнены. В этом случае считаем заново.
+                    if (charge.value > 0 || calculated <= 0) {
+                        amount = charge.value;
+                    }
+                }
                 r.chargeQuantity = s.quantity;
                 r.consumption = s.quantity;
                 r.cost = amount;

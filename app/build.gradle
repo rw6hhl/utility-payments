@@ -29,7 +29,7 @@ android {
         applicationId "com.rw6hhl.kommunalka"
         minSdk 19
         targetSdk 34
-        versionCode 16
+        versionCode 17
         versionName "V0.17"
     }
 

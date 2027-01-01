@@ -63,6 +63,7 @@ public class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         db = new DatabaseHelper(this);
         db.ensureDefaultAccount();
+        db.ensureServicesForAllAccounts();
         buildUi();
         loadAccounts(-1);
     }
@@ -521,6 +522,7 @@ public class SettingsActivity extends Activity {
                 return;
             }
             db.importDataJson(json);
+            db.ensureServicesForAllAccounts();
             currentAccountId = -1;
             loadAccounts(-1);
             getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();
@@ -536,6 +538,7 @@ public class SettingsActivity extends Activity {
         if (requestCode == REQ_PICK_LEGACY_DB && resultCode == RESULT_OK && data != null && data.getData() != null) {
             boolean ok = BackupHelper.importLegacyFromUri(this, db, data.getData());
             if (ok) {
+                db.ensureServicesForAllAccounts();
                 currentAccountId = -1;
                 loadAccounts(-1);
                 getSharedPreferences("kommunalka", MODE_PRIVATE).edit().putBoolean("first_run_done", true).apply();

@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
         boolean restored = BackupHelper.restoreLegacySqliteIfEmpty(this, db);
         if (!restored) restored = BackupHelper.restoreIfEmpty(this, db);
         if (!restored) db.ensureDefaultAccount();
+        db.ensureServicesForAllAccounts();
         buildUi();
         loadAccounts(true);
         if (!prefs.getBoolean("first_run_done", false)) {

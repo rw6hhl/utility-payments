@@ -84,6 +84,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static String defaultUnit(String key) {
         if ("electricity".equals(key)) return "кВт·ч";
         if ("water".equals(key)) return "м³";
+        if ("hot_water".equals(key)) return "м³";
         if ("gas".equals(key)) return "м³";
         if ("tko".equals(key)) return "чел.";
         return "";
@@ -186,8 +187,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
+    public void ensureServicesForAllAccounts() {
+        for (Account a : getAccounts()) {
+            ensureServicesForAccount(a.id);
+        }
+    }
+
     public void ensureServicesForAccount(long accountId) {
-        String[] keys = {"electricity", "water", "gas", "tko"};
+        String[] keys = {"electricity", "water", "hot_water", "gas", "tko"};
         for (String key : keys) {
             if (getService(accountId, key) == null) {
                 Service s = new Service();

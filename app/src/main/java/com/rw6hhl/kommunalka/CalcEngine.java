@@ -74,6 +74,7 @@ public final class CalcEngine {
     public static String serviceLabel(String key) {
         if ("electricity".equals(key)) return "Электроэнергия";
         if ("water".equals(key)) return "Холодная вода";
+        if ("hot_water".equals(key)) return "Горячая вода";
         if ("gas".equals(key)) return "Природный газ";
         if ("tko".equals(key)) return "ТКО";
         return key;

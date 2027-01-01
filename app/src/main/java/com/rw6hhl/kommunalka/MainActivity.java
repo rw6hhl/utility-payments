@@ -412,7 +412,14 @@ public class MainActivity extends Activity {
             card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
 
             String companyName = row.service.company.length() > 0 ? row.service.company : row.label;
+            if (DatabaseHelper.isWaterKey(row.service.key)) {
+                companyName = row.label;
+            }
             card.addView(Ui.text(this, companyName, 23, true, Color.parseColor("#17365D")));
+            if (DatabaseHelper.isWaterKey(row.service.key)
+                    && !row.label.equals(CalcEngine.serviceLabel(row.service.key))) {
+                card.addView(Ui.text(this, CalcEngine.serviceLabel(row.service.key), 18, false, Color.parseColor("#4D5D6C")));
+            }
             String accNumber = row.service.accountNumber.length() > 0 ? row.service.accountNumber : "не указан";
             String accLine = "Лицевой счёт: " + accNumber
                     + "   •   Тариф: " + CalcEngine.formatMoney(row.service.tariff) + " ₽/" + row.service.unit;

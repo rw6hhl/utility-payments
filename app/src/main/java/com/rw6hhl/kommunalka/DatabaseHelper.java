@@ -16,7 +16,7 @@ import java.util.List;
 /** Локальная база данных Android-версии «Коммуналки». */
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "kommunalka.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
 
     public DatabaseHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -36,6 +36,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "account_id INTEGER NOT NULL," +
                 "service_key TEXT NOT NULL," +
+                "name TEXT," +
                 "company TEXT," +
                 "account_number TEXT," +
                 "unit TEXT," +
@@ -74,6 +75,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE services ADD COLUMN login TEXT");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE services ADD COLUMN name TEXT");
         }
     }
 
@@ -229,11 +233,42 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static int serviceOrder(String key) {
         if ("electricity".equals(key)) return 1;
-        if ("water".equals(key)) return 2;
-        if ("hot_water".equals(key)) return 3;
+        if ("water".equals(key) || key.startsWith("water_")) return 2;
+        if ("hot_water".equals(key) || key.startsWith("hot_water_")) return 3;
         if ("gas".equals(key)) return 4;
         if ("tko".equals(key)) return 5;
         return 100;
+    }
+
+    public static boolean isColdWaterKey(String key) {
+        return "water".equals(key) || (key != null && key.startsWith("water_"));
+    }
+
+    public static boolean isHotWaterKey(String key) {
+        return "hot_water".equals(key) || (key != null && key.startsWith("hot_water_"));
+    }
+
+    public static boolean isWaterKey(String key) {
+        return isColdWaterKey(key) || isHotWaterKey(key);
+    }
+
+    public String nextWaterMeterKey(long accountId, String baseKey) {
+        int n = 2;
+        while (getService(accountId, baseKey + "_" + n) != null) n++;
+        return baseKey + "_" + n;
+    }
+
+    public void deleteWaterMeter(Service service) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("readings", "account_id=? AND service_key=?",
+                    new String[]{String.valueOf(service.accountId), service.key});
+            db.delete("services", "id=?", new String[]{String.valueOf(service.id)});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public Service getService(long accountId, String key) {
@@ -251,6 +286,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         s.id = c.getLong(c.getColumnIndexOrThrow("id"));
         s.accountId = c.getLong(c.getColumnIndexOrThrow("account_id"));
         s.key = safe(c.getString(c.getColumnIndexOrThrow("service_key")));
+        s.name = safe(c.getString(c.getColumnIndexOrThrow("name")));
         s.company = safe(c.getString(c.getColumnIndexOrThrow("company")));
         s.accountNumber = safe(c.getString(c.getColumnIndexOrThrow("account_number")));
         s.unit = safe(c.getString(c.getColumnIndexOrThrow("unit")));
@@ -281,6 +317,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("account_id", s.accountId);
         v.put("service_key", s.key);
+        v.put("name", safe(s.name));
         v.put("company", safe(s.company));
         v.put("account_number", safe(s.accountNumber));
         v.put("unit", safe(s.unit));
@@ -431,6 +468,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 boolean hasPhones = hasColumn(legacy, "services", "aggregator_phone");
                 boolean hasDispatcher = hasColumn(legacy, "services", "dispatcher_phone");
                 boolean hasLogin = hasColumn(legacy, "services", "login");
+                boolean hasName = hasColumn(legacy, "services", "name");
                 c = legacy.rawQuery("SELECT * FROM services ORDER BY id ASC", null);
                 try {
                     while (c.moveToNext()) {
@@ -438,6 +476,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         v.put("id", longCol(c, "id", 0));
                         v.put("account_id", longCol(c, "account_id", 0));
                         v.put("service_key", strCol(c, "service_key", ""));
+                        v.put("name", hasName ? strCol(c, "name", "") : "");
                         v.put("company", strCol(c, "company", ""));
                         v.put("account_number", strCol(c, "account_number", ""));
                         v.put("unit", strCol(c, "unit", ""));

@@ -1,5 +1,5 @@
 # build.yml — сборка APK «Коммуналка» через GitHub Actions.
-# Версия: V0.15.
+# Версия: V0.17.
 # Среда: ubuntu-24.04, JDK 17 (Temurin), Android SDK.
 # APK подписывается постоянным ключом из secret KEYSTORE_BASE64.
 
@@ -82,3 +82,4 @@ jobs:
           git add -f apk/
           git commit -m "Publish ${VERSION}.apk [skip ci]" || echo "Нечего коммитить"
           git push origin HEAD
+

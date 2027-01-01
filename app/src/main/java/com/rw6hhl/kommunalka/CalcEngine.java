@@ -73,11 +73,17 @@ public final class CalcEngine {
 
     public static String serviceLabel(String key) {
         if ("electricity".equals(key)) return "Электроэнергия";
-        if ("water".equals(key)) return "Вода холодная";
-        if ("hot_water".equals(key)) return "Вода горячая";
+        if (DatabaseHelper.isColdWaterKey(key)) return "Вода холодная";
+        if (DatabaseHelper.isHotWaterKey(key)) return "Вода горячая";
         if ("gas".equals(key)) return "Природный газ";
         if ("tko".equals(key)) return "ТКО";
         return key;
+    }
+
+    public static String serviceTitle(Service service) {
+        if (service == null) return "";
+        String custom = service.name == null ? "" : service.name.trim();
+        return custom.length() > 0 ? custom : serviceLabel(service.key);
     }
 
     public static double round2(double value) {
@@ -96,7 +102,7 @@ public final class CalcEngine {
             if (!s.enabled) continue;
             Row r = new Row();
             r.service = s;
-            r.label = serviceLabel(s.key);
+            r.label = serviceTitle(s);
             r.isCharge = "charge".equals(s.serviceType);
             if (r.isCharge) {
                 Reading charge = db.getReading(accountId, s.key, period);

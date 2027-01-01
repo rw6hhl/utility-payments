@@ -37,6 +37,7 @@ public class SettingsActivity extends Activity {
     private Spinner accountSpinner;
     private TextView countView;
     private LinearLayout servicesContainer;
+    private LinearLayout waterMetersContainer;
     private EditText titleEdit, fullNameEdit, addressEdit, cityEdit, emailEdit;
     private CheckBox activeCheck, showPasswordsCheck;
     private long currentAccountId = -1;
@@ -45,7 +46,10 @@ public class SettingsActivity extends Activity {
 
     private static class ServiceForm {
         String key;
+        long serviceId;
+        boolean waterMeter;
         CheckBox enabled;
+        EditText name;
         EditText company;
         EditText accountNumber;
         EditText login;
@@ -176,6 +180,37 @@ public class SettingsActivity extends Activity {
         });
         root.addView(showPasswordsCheck);
         root.addView(Ui.spacer(this, 10));
+
+        root.addView(Ui.text(this, "Счётчики воды", 25, true, Color.parseColor("#17365D")));
+        root.addView(Ui.spacer(this, 4));
+        root.addView(Ui.text(this, "Можно добавить несколько счётчиков холодной и горячей воды (например, два холодных и два горячих). У каждого счётчика укажите название и отметьте «Показывать в расчётах».", 18, false, Color.parseColor("#4D5D6C")));
+        root.addView(Ui.spacer(this, 8));
+
+        Button addColdBtn = Ui.button(this, "Добавить счётчик холодной воды", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
+        addColdBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addWaterMeter("water");
+            }
+        });
+        root.addView(addColdBtn, withBottom(Ui.lpMatchWrap(), 8));
+
+        Button addHotBtn = Ui.button(this, "Добавить счётчик горячей воды", Color.parseColor("#1C7C3C"), Color.parseColor("#145B2B"));
+        addHotBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addWaterMeter("hot_water");
+            }
+        });
+        root.addView(addHotBtn, withBottom(Ui.lpMatchWrap(), 10));
+
+        waterMetersContainer = new LinearLayout(this);
+        waterMetersContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(waterMetersContainer);
+        root.addView(Ui.spacer(this, 12));
+
+        root.addView(Ui.text(this, "Остальные услуги", 25, true, Color.parseColor("#17365D")));
+        root.addView(Ui.spacer(this, 8));
 
         servicesContainer = new LinearLayout(this);
         servicesContainer.setOrientation(LinearLayout.VERTICAL);
@@ -309,16 +344,23 @@ public class SettingsActivity extends Activity {
         activeCheck.setChecked(a.active);
 
         servicesContainer.removeAllViews();
+        waterMetersContainer.removeAllViews();
         serviceForms.clear();
         List<Service> services = db.getServices(currentAccountId);
         for (Service s : services) {
-            addServiceCard(s);
+            if (DatabaseHelper.isWaterKey(s.key)) {
+                addServiceCard(s, waterMetersContainer, true);
+            } else {
+                addServiceCard(s, servicesContainer, false);
+            }
         }
     }
 
-    private void addServiceCard(Service s) {
+    private void addServiceCard(Service s, LinearLayout parent, boolean waterMeter) {
         ServiceForm form = new ServiceForm();
         form.key = s.key;
+        form.serviceId = s.id;
+        form.waterMeter = waterMeter;
         form.isCharge = "charge".equals(s.serviceType);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -327,10 +369,16 @@ public class SettingsActivity extends Activity {
         card.addView(Ui.text(this, CalcEngine.serviceLabel(s.key), 23, true, Color.parseColor("#17365D")));
 
         form.enabled = new CheckBox(this);
-        form.enabled.setText("Услуга включена");
+        form.enabled.setText(waterMeter ? "Показывать в расчётах" : "Услуга включена");
         form.enabled.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 21);
         form.enabled.setChecked(s.enabled);
         card.addView(form.enabled);
+
+        if (waterMeter) {
+            form.name = Ui.edit(this, s.name, 21, Ui.textInput());
+            form.name.setHint("например, «Кухня» или «Ванная»");
+            addField(card, "Название счётчика", form.name);
+        }
 
         form.company = Ui.edit(this, s.company, 21, Ui.textInput());
         addField(card, "Название компании", form.company);
@@ -359,10 +407,77 @@ public class SettingsActivity extends Activity {
         form.password.setHint("Пароль личного кабинета");
         addField(card, "Пароль личного кабинета (для отправки показаний, хранится зашифрованно)", form.password);
 
+        if (waterMeter && !"water".equals(s.key) && !"hot_water".equals(s.key)) {
+            Button removeBtn = Ui.button(this, "Удалить счётчик", Color.parseColor("#A61B1B"), Color.parseColor("#791212"));
+            removeBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20);
+            removeBtn.setMinHeight(Ui.dp(this, 52));
+            removeBtn.setMinimumHeight(Ui.dp(this, 52));
+            final Service target = s;
+            removeBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmDeleteWaterMeter(target);
+                }
+            });
+            card.addView(Ui.spacer(this, 6));
+            card.addView(removeBtn, Ui.lpMatchWrap());
+        }
+
         serviceForms.put(s.key, form);
         LinearLayout.LayoutParams lp = Ui.lpMatchWrap();
         lp.setMargins(0, 0, 0, Ui.dp(this, 10));
-        servicesContainer.addView(card, lp);
+        parent.addView(card, lp);
+    }
+
+    private void addWaterMeter(String baseKey) {
+        if (currentAccountId < 0) return;
+        if (!saveCurrentAccount(false)) return;
+        int count = 0;
+        for (Service s : db.getServices(currentAccountId)) {
+            if ("water".equals(baseKey) && DatabaseHelper.isColdWaterKey(s.key)) count++;
+            if ("hot_water".equals(baseKey) && DatabaseHelper.isHotWaterKey(s.key)) count++;
+        }
+        Service s = new Service();
+        s.accountId = currentAccountId;
+        s.key = db.nextWaterMeterKey(currentAccountId, baseKey);
+        s.name = CalcEngine.serviceLabel(baseKey) + " " + (count + 1);
+        s.company = "";
+        s.accountNumber = "";
+        s.unit = "м³";
+        s.serviceType = "meter";
+        s.enabled = true;
+        s.tariff = 0.0;
+        s.quantity = 0.0;
+        s.lastReading = 0.0;
+        s.login = "";
+        s.passwordEnc = "";
+        db.insertService(s);
+        loadAccountForm();
+        Toast.makeText(this, "Счётчик добавлен. Назовите его и нажмите «Сохранить установки».", Toast.LENGTH_LONG).show();
+    }
+
+    private void confirmDeleteWaterMeter(final Service service) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Удалить счётчик?");
+        builder.setMessage("Удалить счётчик «" + CalcEngine.serviceTitle(service) + "» и его показания?");
+        builder.setPositiveButton("Удалить", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                if (!saveCurrentAccount(false)) return;
+                Service fresh = db.getService(currentAccountId, service.key);
+                if (fresh != null) db.deleteWaterMeter(fresh);
+                loadAccountForm();
+                Toast.makeText(SettingsActivity.this, "Счётчик удалён", Toast.LENGTH_LONG).show();
+            }
+        });
+        builder.setNegativeButton("Отмена", null);
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        try {
+            TextView message = (TextView) dialog.findViewById(android.R.id.message);
+            if (message != null) message.setTextSize(20);
+        } catch (Exception ignored) {
+        }
     }
 
     private double parseDouble(String value) {
@@ -400,6 +515,7 @@ public class SettingsActivity extends Activity {
                 double tariff = parseDouble(form.tariff.getText().toString());
                 double prev = parseDouble(form.previous.getText().toString());
                 s.enabled = form.enabled.isChecked();
+                if (form.name != null) s.name = form.name.getText().toString().trim();
                 s.company = form.company.getText().toString().trim();
                 s.accountNumber = form.accountNumber.getText().toString().trim();
                 s.login = form.login.getText().toString().trim();
@@ -417,7 +533,7 @@ public class SettingsActivity extends Activity {
                 db.updateService(s);
             } catch (NumberFormatException e) {
                 if (strict) {
-                    showBigDialog("Проверьте настройки", CalcEngine.serviceLabel(entry.getKey())
+                    showBigDialog("Проверьте настройки", CalcEngine.serviceTitle(s)
                             + ": тариф и предыдущее показание должны быть числами.");
                     return false;
                 }

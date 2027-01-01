@@ -5,6 +5,7 @@ public class Service {
     public long id;
     public long accountId;
     public String key = "";
+    public String name = "";
     public String company = "";
     public String accountNumber = "";
     public String unit = "";

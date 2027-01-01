@@ -218,7 +218,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         } finally {
             c.close();
         }
+        java.util.Collections.sort(result, new java.util.Comparator<Service>() {
+            @Override
+            public int compare(Service a, Service b) {
+                return serviceOrder(a.key) - serviceOrder(b.key);
+            }
+        });
         return result;
+    }
+
+    private static int serviceOrder(String key) {
+        if ("electricity".equals(key)) return 1;
+        if ("water".equals(key)) return 2;
+        if ("hot_water".equals(key)) return 3;
+        if ("gas".equals(key)) return 4;
+        if ("tko".equals(key)) return 5;
+        return 100;
     }
 
     public Service getService(long accountId, String key) {
